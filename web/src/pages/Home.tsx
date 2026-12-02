@@ -135,6 +135,11 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     return true;
   };
 
+  const toHash = (h: string) => {
+    handledHash.current = h;
+    navigate({ to: '/', hash: h || undefined, replace: true });
+  };
+
   // Where this visit starts: the code if an email just went from this tab,
   // the sign-in form if asked for, the number if a birthday is waiting,
   // else the question.
@@ -172,6 +177,9 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     let gone = false;
     const hinted = signedIn.get();
     handledHash.current = location.hash.slice(1);
+    // Read here, not as the first state: the page is also rendered at build
+    // time (prerender.tsx), where no sign-in is stored.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpening(hinted);
     if (!hinted) start();
     api<{ new: boolean }>('GET', '/api/me').then((me) => {
@@ -195,11 +203,6 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
-
-  const toHash = (h: string) => {
-    handledHash.current = h;
-    navigate({ to: '/', hash: h || undefined, replace: true });
-  };
 
   const onBirthday = (e: FormEvent) => {
     e.preventDefault();

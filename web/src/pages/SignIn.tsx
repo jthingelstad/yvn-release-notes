@@ -32,6 +32,8 @@ export function SignIn() {
   useEffect(() => {
     // Keep the token out of history and anything copied from the bar.
     navigate({ to: '/signin/', replace: true });
+    // No token: the line, and the focus on the way to a new link, as the page opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!token) spent({ error: 'link-used-or-expired' });
     else
       void api<LinkFor>('POST', '/api/auth/link', { token }).then((r) => {

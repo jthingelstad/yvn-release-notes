@@ -291,8 +291,12 @@ export function attachTurnstile(
     if (interactive) return arm();
     stop(lastError || (scriptLoaded ? 'solving-timeout' : 'loading-timeout'));
   };
-  const arm = () => {
+  const disarm = () => {
     clearTimeout(timer);
+    timer = undefined;
+  };
+  const arm = () => {
+    disarm();
     timer = setTimeout(giveUp, GIVE_UP_MS);
   };
 
@@ -320,6 +324,8 @@ export function attachTurnstile(
           final = '';
           lastError = '';
           interactive = false;
+          // The wait ends with the token.
+          disarm();
           show();
         },
         'expired-callback': () => {
@@ -327,13 +333,18 @@ export function attachTurnstile(
           show();
           arm();
         },
+        // A checkbox that shows after the wait ran out means the check can go on: the words
+        // follow the widget, and the wait runs again for whatever comes after the checkbox.
         'before-interactive-callback': () => {
           interactive = true;
+          final = '';
           show();
+          arm();
         },
         'after-interactive-callback': () => {
           interactive = false;
           show();
+          if (!token && !final) arm();
         },
         'unsupported-callback': () => stop('unsupported'),
         'error-callback': (code) => {
@@ -346,6 +357,10 @@ export function attachTurnstile(
           interactive = false;
           if (!retryable(clean)) final = lastError;
           show();
+          // A retry after a token had come gets a wait of its own, so one that stalls is said.
+          // A wait that is running is left alone: errors that keep coming every retry interval
+          // must not push its end away.
+          if (!final && timer === undefined) arm();
           return false;
         }
       });

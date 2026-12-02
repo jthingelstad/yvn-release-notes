@@ -130,6 +130,39 @@ describe('the button follows the widget', () => {
     expect(t.fieldsFor('ada@example.com')).toMatchObject({ turnstile_token: 'tok-1' });
   });
 
+  it('gives a retryable error after a token a wait of its own, so a retry that stalls is said', async () => {
+    const { t, widget } = await drawn();
+    widget().callback('tok-1');
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS * 2);
+    expect(t.view().free).toBe(true);
+    widget()['error-callback']('600010');
+    expect(t.view()).toMatchObject({ free: false, kind: 'wait', text: CHECKING });
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+    expect(t.view()).toMatchObject({ free: true, text: STUCK + STILL });
+  });
+
+  it('does not let errors that keep coming push the end away', async () => {
+    const { t, widget } = await drawn();
+    for (let waited = 0; waited < GIVE_UP_MS + RETRY_INTERVAL_MS; waited += RETRY_INTERVAL_MS) {
+      widget()['error-callback']('600010');
+      await vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS);
+    }
+    expect(t.view()).toMatchObject({ free: true, text: STUCK + STILL });
+  });
+
+  it('asks for a checkbox that shows after the wait ran out, instead of calling it a failure', async () => {
+    const { t, widget } = await drawn();
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+    expect(t.view().text).toBe(STUCK + STILL);
+    widget()['before-interactive-callback']();
+    expect(t.view()).toMatchObject({ free: false, kind: 'wait', text: ASKING });
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS * 4);
+    expect(t.view().text).toBe(ASKING);
+    widget()['after-interactive-callback']();
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+    expect(t.view().text).toBe(STUCK + STILL);
+  });
+
   it('holds the button again when the token expires, until the widget’s own refresh', async () => {
     const { t, widget } = await drawn();
     widget().callback('tok-1');

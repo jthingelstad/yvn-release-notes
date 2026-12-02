@@ -19,7 +19,13 @@ import { computeVersion } from '../../packages/domain/version.ts';
 import { pythonTrim, codePointLength } from '../../packages/domain/unicode.ts';
 import type { Item } from '../../packages/backend/store-types.ts';
 import { signinMessage, deleteMessage } from '../../packages/mail/auth.ts';
-import { checkTurnstile, turnstileCaller, turnstileClient, turnstileToken } from '../../packages/backend/turnstile.ts';
+import {
+  checkTurnstile,
+  turnstileCaller,
+  turnstileClient,
+  turnstileMode,
+  turnstileToken
+} from '../../packages/backend/turnstile.ts';
 import { ACTIVITY_FAMILIES, activityId, activityView, familyOf, titled } from '../../packages/domain/activity.ts';
 import { eventId, recordActivity } from '../../packages/backend/activity.ts';
 import { spotOf, type SpotNames } from '../../packages/backend/places.ts';
@@ -83,6 +89,10 @@ export async function accountRoutes(
       }
     });
   }
+  // The sign-in page asks the mode before anyone presses (web/src/lib/turnstile.ts):
+  // in enforce a request with no token would only be refused, so the page holds
+  // its button; in observe it lets it go with its reason; in off it draws no widget.
+  if (pattern === '/api/auth/turnstile') return json({ mode: turnstileMode(ctx.turnstile?.mode) });
   if (pattern === '/api/auth/start') {
     const b = await body(service.request),
       email = auth.normalEmail(b.email);

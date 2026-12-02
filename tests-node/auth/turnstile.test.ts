@@ -221,7 +221,8 @@ function app(turnstile?: TurnstileConfig, headers: Record<string, string> = {}) 
       headers: { origin: 'https://notes.example.com', ...headers },
       body: JSON.stringify(value)
     });
-  return { start, mail, logs, store };
+  const mode = () => http.request('/api/auth/turnstile');
+  return { start, mode, mail, logs, store };
 }
 
 test('every sign-in email request logs its Turnstile outcome, without the address or token', async () => {
@@ -328,6 +329,20 @@ test('enforce refuses a missing or failed token before any limit or mail, and pa
   assert.equal((await passing.start({ email: 'ada@example.com', turnstile_token: 'last' })).status, 429);
 });
 
+test('the page asks the mode before anyone presses, and learns nothing else', async () => {
+  for (const [set, said] of [
+    [undefined, 'observe'],
+    ['enforce', 'enforce'],
+    ['off', 'off'],
+    ['strict', 'observe']
+  ] as const) {
+    const response = await app(set === undefined ? undefined : { mode: set }).mode();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), { mode: said });
+  }
+});
+
 test('the secret loader reads TURNSTILE_SECRET_KEY, retries a missing secret after five minutes, and keeps a value', async () => {
   let clock = 0,
     calls = 0,
@@ -392,5 +407,5 @@ test('the stack points the web function, describer and export worker at the runt
   const web = await readFile(new URL('../../web/src/lib/turnstile.ts', import.meta.url), 'utf8');
   assert.ok(web.includes(`'${TURNSTILE_SITE_KEY}'`), 'the page and the server name the same widget');
   const home = await readFile(new URL('../../web/src/pages/Home.tsx', import.meta.url), 'utf8');
-  assert.ok(home.includes(`useTurnstile('${TURNSTILE_ACTION}')`), 'the page solves for the action the server expects');
+  assert.ok(home.includes(`useTurnstile('${TURNSTILE_ACTION}',`), 'the page solves for the action the server expects');
 });

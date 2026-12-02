@@ -186,6 +186,7 @@ test('the web role grants every request each route and the OAuth endpoints make'
   // Signing in by link, with a Turnstile token checked once and reused.
   await call('GET', '/api/health');
   await call('GET', '/api/sample?birthday=1981-06-14');
+  await call('GET', '/api/auth/turnstile');
   await call('POST', '/api/auth/start', { email: 'ada@example.com', turnstile_token: 't'.repeat(40) }, 202);
   const link = /#t=([A-Za-z0-9_-]{43})/.exec(await lastMail())![1]!;
   // The link's page reads whose account it opens first (SIGNIN-3).

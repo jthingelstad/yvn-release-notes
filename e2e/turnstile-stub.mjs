@@ -11,7 +11,8 @@ export async function stubTurnstile(context) {
           contentType: 'text/javascript',
           body: `window.turnstile = {
             render: (el, opts) => { setTimeout(() => opts.callback(${JSON.stringify(STUB_TOKEN)}), 10); return 'e2e'; },
-            reset: () => {}
+            reset: () => {},
+            remove: () => {}
           };
           setTimeout(() => window.releaseNotesTurnstileLoaded(), 0);`
         })

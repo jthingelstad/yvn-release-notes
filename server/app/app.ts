@@ -21,6 +21,7 @@ export interface AppOptions {
 export const ROUTES: [string, string][] = [
   ['GET', '/api/health'],
   ['GET', '/api/sample'],
+  ['GET', '/api/auth/turnstile'],
   ['POST', '/api/auth/start'],
   ['POST', '/api/auth/link'],
   ['POST', '/api/auth/verify'],

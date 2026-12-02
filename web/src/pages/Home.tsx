@@ -95,8 +95,12 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
   const email = useRef<HTMLInputElement>(null);
   const code = useRef<HTMLInputElement>(null);
   const youAre = useRef<HTMLHeadingElement>(null);
-  // Cloudflare's check, loaded once someone starts on the email field.
-  const { slotRef, turnstile } = useTurnstile('signin');
+  // Cloudflare's check, drawn with the email form; its button follows it
+  // (lib/turnstile.ts). "send it again" waits on it too: on the code step the
+  // widget shows (resendWaits) only while that has something to say.
+  const formShown = mode === 'number' || mode === 'signin';
+  const { slotRef, turnstile, view: check } = useTurnstile('signin', formShown);
+  const [resendWaits, setResendWaits] = useState(false);
 
   // Read inside answers that arrive later.
   const now = useRef({ mode: null as Mode | null, before: 'ask' as Mode, explained: false, view: 0, resending: false });
@@ -226,11 +230,15 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     runStart(async () => {
       startProblem.clear();
       const address = email.current!.value.trim();
-      const r = await api('POST', '/api/auth/start', {
-        email: address,
-        ...(await turnstile.fieldsFor(address))
-      });
-      if (r.status !== 202) return startProblem.show(r.data, null, email.current?.form);
+      // Null while the widget holds the button (a press of Return, say).
+      const fields = turnstile.fieldsFor(address);
+      if (!fields) return;
+      const r = await api('POST', '/api/auth/start', { email: address, ...fields });
+      if (r.status !== 202) {
+        // The token went with it: hold the button until a new one.
+        if (fields.turnstile_token) turnstile.spent();
+        return startProblem.show(r.data, null, email.current?.form);
+      }
       store.set('rn-email', address);
       store.set('rn-before', now.current.mode || 'ask');
       showCheck(address);
@@ -244,12 +252,22 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     codeProblem.clear();
     setResent('');
     const address = store.get('rn-email') || sentTo;
-    const r = await api('POST', '/api/auth/start', {
-      email: address,
-      ...(await turnstile.fieldsFor(address))
-    });
+    // At once while the kept token covers this address; else it waits for
+    // the widget, which shows under the step until it gives one. Null when
+    // it holds the request (enforce): its sentence stays on the page.
+    setResendWaits(true);
+    const fields = await turnstile.whenFree(address);
+    if (!fields) {
+      now.current.resending = false;
+      return;
+    }
+    setResendWaits(false);
+    const r = await api('POST', '/api/auth/start', { email: address, ...fields });
     now.current.resending = false;
-    if (r.status !== 202) return codeProblem.show(r.data, code.current);
+    if (r.status !== 202) {
+      if (fields.turnstile_token) turnstile.spent();
+      return codeProblem.show(r.data, code.current);
+    }
     code.current!.value = '';
     setResent('Sent again. Use the code in the newest email.');
     code.current?.focus();
@@ -275,6 +293,9 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
     store.drop('rn-email');
     store.drop('rn-before');
     setResent('');
+    setResendWaits(false);
+    // The token went with the last address: a new one for the next.
+    if (turnstile.used()) turnstile.spent();
     const { before, explained } = now.current;
     // A reload restores the code before the number has been fetched.
     if (before === 'number' && !explained) {
@@ -406,51 +427,6 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
         </p>
       </section>
 
-      <form
-        id="start-form"
-        noValidate
-        hidden={!shows('number', 'signin')}
-        onSubmit={onStart}
-        onInput={startProblem.clear}
-      >
-        <label>
-          Your email
-          <input
-            ref={email}
-            type="email"
-            name="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            required
-            onFocus={turnstile.warm}
-            onInput={turnstile.warm}
-          />
-        </label>
-        <button className="go" type="submit" disabled={startBusy}>
-          Send me a link
-        </button>
-        <ErrorLine line={startProblem.line} />
-        <p className="hint" hidden={!shows('number')}>
-          Release Notes is free with the Weekly Thing: use the address it comes to, or any address and subscribe it
-          next. We’ll email a link and a six-digit code, and your birthday comes along once you confirm.{' '}
-          <button
-            className="quiet inline"
-            type="button"
-            id="change-birthday"
-            onClick={() => {
-              startProblem.clear();
-              show('ask');
-              focusLater(() => month.current);
-            }}
-          >
-            Change birthday
-          </button>
-        </p>
-        <p className="hint" hidden={!shows('signin')}>
-          We’ll email you a link and a six-digit code.
-        </p>
-      </form>
-
       <section id="check" hidden={!shows('check')}>
         <h1 className="top">Check your email.</h1>
         <p className="lede">
@@ -520,9 +496,55 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
         </p>
       </section>
 
-      {/* After both steps, so it sits under the email form or under "send it
-          again", and outside the forms. Shown only while Cloudflare asks. */}
-      <div className="turnstile" id="signin-check" ref={slotRef} />
+      {/* After "Check your email", so the widget, which lives in this form,
+          sits under that step when "send it again" waits on it. Once the
+          widget is drawn the form is parked off the email step rather than
+          hidden, so the widget keeps working (its refresh, a checkbox). */}
+      <form
+        id="start-form"
+        noValidate
+        hidden={!formShown && !check.started}
+        data-parked={formShown ? undefined : ''}
+        onSubmit={onStart}
+        onInput={startProblem.clear}
+      >
+        <label>
+          Your email
+          <input ref={email} type="email" name="email" autoComplete="email" placeholder="you@example.com" required />
+        </label>
+        <div
+          className="turnstile-box"
+          data-wanted={formShown || (mode === 'check' && resendWaits && check.text) ? '' : undefined}
+        >
+          <div className="turnstile" id="signin-check" ref={slotRef} data-turnstile={check.widget ? 'on' : 'none'} />
+          <p className="turnstile-note" role="status" data-kind={check.kind || undefined} hidden={!check.text}>
+            {check.text}
+          </p>
+        </div>
+        <button className="go" type="submit" disabled={startBusy || !check.free}>
+          Send me a link
+        </button>
+        <ErrorLine line={startProblem.line} />
+        <p className="hint" hidden={!shows('number')}>
+          Release Notes is free with the Weekly Thing: use the address it comes to, or any address and subscribe it
+          next. We’ll email a link and a six-digit code, and your birthday comes along once you confirm.{' '}
+          <button
+            className="quiet inline"
+            type="button"
+            id="change-birthday"
+            onClick={() => {
+              startProblem.clear();
+              show('ask');
+              focusLater(() => month.current);
+            }}
+          >
+            Change birthday
+          </button>
+        </p>
+        <p className="hint" hidden={!shows('signin')}>
+          We’ll email you a link and a six-digit code.
+        </p>
+      </form>
 
       <Tour hidden={!shows('ask', 'number')} morning={(shows('number') && morning) || undefined} />
 

@@ -183,13 +183,44 @@ h2.big {
   line-height: 1.55;
   color: var(--ink-2);
 }
-/* Cloudflare's sign-in check: no room until it asks, and none once answered. */
-.turnstile[data-turnstile='asking'] {
-  margin-top: 24px;
+/* Cloudflare's sign-in check, always shown between the email and the
+   button (lib/turnstile.ts). The slot keeps the widget's height while the
+   script loads, so the form doesn't jump, and none once no widget will
+   draw. The words under it are quiet while it works and an error's when the
+   button is held for good (enforce). */
+.turnstile-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.turnstile[data-turnstile='quiet'] {
+.turnstile[data-turnstile='on'] {
+  min-height: 65px;
+}
+.turnstile-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.turnstile-note[data-kind='stop'] {
+  font-weight: 600;
+  color: var(--orange-ink);
+}
+/* Off the email step the form is parked rather than hidden, so the widget
+   keeps working: only its box shows, and only while "send it again" waits
+   on it. */
+#start-form[data-parked] {
+  margin-top: 0;
+}
+#start-form[data-parked] > :not(.turnstile-box) {
+  display: none;
+}
+#start-form[data-parked] > .turnstile-box:not([data-wanted]) {
   height: 0;
   overflow: hidden;
+}
+#start-form[data-parked] > .turnstile-box[data-wanted] {
+  margin-top: 24px;
 }
 .foot {
   margin: auto 0 0;

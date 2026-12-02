@@ -31,8 +31,8 @@
 //   `observe` it comes free, the sentence ends with `STILL` and the request
 //   carries the reason; in `enforce` it stays held and the sentence is an
 //   error, since that request would only be refused. Until the mode is known
-//   it stays held; a mode that can't be read is taken as `observe`, the
-//   server's default (if the server enforces after all, it refuses with its
+//   it stays held; a mode that can't be read, or doesn't come in
+//   `MODE_WAIT_MS`, is taken as `observe`, the server's default (if the server enforces after all, it refuses with its
 //   own sentence, as before). A token that comes later frees it either way.
 //   In `off` no widget is drawn and the button is free.
 //
@@ -76,6 +76,14 @@ export const RETRY_INTERVAL_MS = 2000;
  * "typically take only a few seconds".
  */
 export const GIVE_UP_MS = 15000;
+
+/**
+ * How long the page waits for the mode before taking the server's default,
+ * `observe`: a mode route that stalls must not hold the button for good
+ * where the server would let the request through. A later answer still
+ * counts.
+ */
+export const MODE_WAIT_MS = 5000;
 
 /** Under the widget while it works, and while it asks. */
 export const CHECKING = 'Checking your browser…';
@@ -352,7 +360,13 @@ export function attachTurnstile(
     drawn = Date.now();
     show();
     arm();
+    const modeTimer = setTimeout(() => {
+      if (known !== null) return;
+      known = 'observe';
+      show();
+    }, MODE_WAIT_MS);
     mode().then((m) => {
+      clearTimeout(modeTimer);
       known = m;
       if (m === 'off') {
         clearTimeout(timer);

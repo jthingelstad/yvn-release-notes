@@ -8,6 +8,7 @@ import {
   BLOCKED,
   CHECKING,
   GIVE_UP_MS,
+  MODE_WAIT_MS,
   RETRY_INTERVAL_MS,
   retryable,
   SITE_KEY,
@@ -245,6 +246,24 @@ describe('a check that can’t run is said before any press', () => {
     unread.start();
     await vi.advanceTimersByTimeAsync(0);
     expect(unread.view()).toMatchObject({ free: true, text: BLOCKED + STILL });
+
+    // A mode route that never answers is the default after MODE_WAIT_MS.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => undefined))
+    );
+    const stalled = attachTurnstile(
+      () => document.createElement('div'),
+      'signin',
+      async () => {
+        throw new Error('turnstile-blocked');
+      }
+    );
+    stalled.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stalled.view()).toMatchObject({ free: false, kind: 'wait', text: BLOCKED });
+    await vi.advanceTimersByTimeAsync(MODE_WAIT_MS);
+    expect(stalled.view()).toMatchObject({ free: true, text: BLOCKED + STILL });
 
     const asked = vi.fn(async () => new Response(JSON.stringify({ mode: 'enforce' })));
     vi.stubGlobal('fetch', asked);

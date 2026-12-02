@@ -746,7 +746,8 @@ or new CSP exception.
   retries, nothing in 15 seconds) is said under the widget before any press;
   the page asks the server's mode (`GET /api/auth/turnstile`) and in
   `observe` frees the button and sends the reason (`turnstile_reason`), in
-  `enforce` keeps it held with the sentence as an error. The form stays in
+  `enforce` keeps it held with the sentence as an error (a mode that can't
+  be read, or doesn't come in 5 seconds, is `observe`). The form stays in
   the page off the email step (`data-parked`), so "send it again" on "Check
   your email" can reuse the kept token or wait on the same widget, which
   shows there only while it has something to say. A token that went with a

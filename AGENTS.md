@@ -785,7 +785,17 @@ Where things are (each module's design comment has its contract):
   tab, another browser request or a script). A Cloudflare success counts only
   for notes.yourversionnumber.com and the `signin` action
   (`hostname-mismatch`, `action-mismatch`); Cloudflare's `internal-error`
-  goes ahead like an outage.
+  goes ahead like an outage. Since 2026-12-02 the form follows Cloudflare's
+  guide for a sign-in form, as Road Sign Math's does (Jamie: "I would like
+  to update all the other Turnstile enabled login pages to follow these same
+  best practices"; before it the widget hid unless asked and a press waited
+  five seconds, and in five days of enforce no real sign-in posted a
+  token): the widget is always shown, the button follows it and not a
+  clock, and a check that can't run is said on the page before any press,
+  in words the owner accepted (`BLOCKED`, `UNSUPPORTED`, `STUCK` in
+  `web/src/lib/turnstile.ts`: changing them is his call). The page asks the
+  mode (`GET /api/auth/turnstile`): in `observe` such a press still sends,
+  in `enforce` the button stays held.
   `observe` (the default) refuses nobody, `off` skips the check, and
   `enforce` refuses `fail` and `missing`; since a Cloudflare outage also
   means `missing`, enforcing is its own decision, made from the observe

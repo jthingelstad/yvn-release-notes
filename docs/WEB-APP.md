@@ -733,14 +733,25 @@ or new CSP exception.
   Tinylytics (connect), the mail bucket's host (img and media for
   signed file links, connect for uploads), plus `blob:` in media-src, and
   `https://challenges.cloudflare.com` in script-src and frame-src for the
-  sign-in Turnstile (`lib/turnstile.ts`). That script loads only once
-  someone focuses or types in the email field, renders explicitly and
-  interaction-only into `#signin-check` (never id `turnstile`: that
-  element would shadow `window.turnstile`), and when it cannot load the email
-  request goes without a token and says why (`turnstile_reason`). `#signin-check` follows both the email form
-  and "Check your email", and takes room only while Cloudflare is asking
-  (`data-turnstile="asking"`); once answered it collapses (`quiet`), so
-  "Success!" never lingers on the next step.
+  sign-in Turnstile (`lib/turnstile.ts`). Since 2026-12-02 the email form
+  follows Cloudflare's guide for a sign-in form, as Road Sign Math's does:
+  the script loads as soon as the form is drawn and renders explicitly,
+  always shown and as wide as the form, into `#signin-check` (never id
+  `turnstile`: that element would shadow `window.turnstile`), between the
+  email and **Send me a link**. The button follows the widget, not a clock:
+  held, with "Checking your browser…" under it (or "Check the box above to
+  continue." while Cloudflare shows a checkbox), until a token comes, then a
+  press sends at once. A check that can't run (the script blocked, empty or
+  never arriving, a browser Cloudflare won't run in, a code it never
+  retries, nothing in 15 seconds) is said under the widget before any press;
+  the page asks the server's mode (`GET /api/auth/turnstile`) and in
+  `observe` frees the button and sends the reason (`turnstile_reason`), in
+  `enforce` keeps it held with the sentence as an error. The form stays in
+  the page off the email step (`data-parked`), so "send it again" on "Check
+  your email" can reuse the kept token or wait on the same widget, which
+  shows there only while it has something to say. A token that went with a
+  failed request, or with a send before "use a different address" or a
+  return from the browser's cache, is replaced before the next press.
 - **Recording on the page** (Jamie, 2026-10-09): the new-note form's
   Record button, shown only where the browser has MediaRecorder, records
   the microphone up to 30 minutes, as MP4 where the browser makes it
@@ -817,6 +828,7 @@ or new CSP exception.
 | `DELETE /api/tokens/{id}`                                                               | Revoke the token at once; its next request is refused `token_revoked`. 404 for a missing or foreign token.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `GET /api/health`                                                                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /api/sample?birthday=&tz=`                                                         | a version number today: the front page's example (1981-06-14), or the birthday being typed at sign-up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `GET /api/auth/turnstile`                                                               | the server's Turnstile mode, `{mode}` (`observe`, `enforce` or `off`), which the sign-in page asks before anyone presses: in enforce it holds the button when the check can't run
 | `POST /api/auth/start` `{email, turnstile_token, turnstile_wait_ms, turnstile_reason?}` | 202 and mails a link and code; 429 `limited` past a limit; 403 `turnstile` only in enforce mode, for a missing or failed token (`packages/backend/turnstile.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `POST /api/auth/link` `{token}` | the address a sign-in link signs in while it still can, and `signed_in_as`, the address of the account this browser is in (or null), without using the link up; 400 `link-used-or-expired`. The link's page shows both before the tap (SIGNIN-3 of the 2026-11-08 security audit). |
 | `POST /api/auth/verify` `{email, code}` or `{token}`                                    | sets the cookie; says whether the account is new                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

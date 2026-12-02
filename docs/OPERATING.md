@@ -129,9 +129,13 @@ write need Jamie's go for a live run (`AGENTS.md`, Operating).
   after) is near zero. The function logs JSON under `message`, so a bare
   `event` matches nothing.
 - `client_reason` is one of `script-blocked`, `script-empty`,
-  `error:<code>`, `loading-timeout`, `solving-timeout`,
-  `interactive-timeout`, `no-slot` (`web/src/lib/turnstile.ts`), with
-  `client_wait_ms` beside it.
+  `loading-timeout`, `unsupported`, `error:<code>`, `solving-timeout`,
+  `no-slot` or `no-widget` (the mode is off) (`web/src/lib/turnstile.ts`);
+  `interactive-timeout` was retired on 2026-12-02, when the page stopped
+  timing out a checkbox. `client_wait_ms` beside it changed meaning on
+  2026-12-02: it was how long a press waited for a token; it is now how
+  long the widget held the button from the form being drawn (or the widget
+  being reset) until a token or a stated failure freed it.
 - `codes` holds Cloudflare's siteverify codes, plus our own:
   `hostname-mismatch` and `action-mismatch` (Cloudflare said success, but for
   a host other than notes.yourversionnumber.com or an action other than
@@ -148,15 +152,18 @@ write need Jamie's go for a live run (`AGENTS.md`, Operating).
   `cross-site`, `none` or `other`). Like the reason, both are logged and
   never trusted. Who sent the token-less requests:
   `filter message.event = "turnstile" and message.result = "missing" | stats count() by message.client, message.fetch_site, message.client_reason`.
-- After a Cloudflare error that a retry can mend, the page resets the widget
-  a second later, at most twice in a row, inside its usual wait
-  (`retry: 'never'` turns off Cloudflare's own retry, which comes after eight
-  seconds); a later send tries once more.
+- Since 2026-12-02 the button follows the widget (`docs/WEB-APP.md`, Front
+  end): held until a token, a check that can't run said before any press,
+  and only in `observe` (the page asks `GET /api/auth/turnstile`) a request
+  without a token. In `enforce` a person whose check can't run sees why and
+  sends nothing, so the log no longer shows their `missing`. After a
+  Cloudflare error that a retry can mend, Cloudflare retries every two
+  seconds (`retry: 'auto'`) and the button stays held.
 - The widget is "Release Notes sign-in" (managed, site key
   `0x4AAAAAAFW0y7cvQQshNAwH`, public, domain notes.yourversionnumber.com),
   made with the `cf` CLI. One token serves one address for five minutes and
-  three uses (`TURNSTILE#`). The page loads Cloudflare's script only on
-  focus or typing in the email field; tests and e2e stub it
+  three uses (`TURNSTILE#`). The page loads Cloudflare's script once the
+  email form is drawn; tests and e2e stub it
   (`e2e/turnstile-stub.mjs`).
 
 ## Runtime secret

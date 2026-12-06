@@ -5,6 +5,10 @@ description: Everything Release Notes has learned to do, one release at a time.
 
 Release Notes numbers itself the way it numbers you. It shipped on October 7, 2026, so that day is 0.0.0. Newest first. Changelog, the iPhone app, keeps [its own](/guide/changelog/).
 
+## 0.0.60 · December 6
+
+- Replying to the morning email from a mail app that sends its pictures back, as Proton Mail does, no longer adds Yesterday's photos to today's notes. Only the files you attach are kept.
+
 ## 0.0.56 · December 2
 
 - Signing in shows Cloudflare's check that you're not a bot under your email, and **Send me a link** waits until it's done, usually a second or two. If the check can't run in your browser, the page says so before you press anything.

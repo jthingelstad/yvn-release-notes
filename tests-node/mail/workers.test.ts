@@ -477,7 +477,7 @@ test('inbound reply stays on original day, truncates by code point and retry is 
   const notes = await f.store.dayNotes('u', '2026-10-11');
   assert.equal(notes.length, 1);
   assert.equal(notes[0]?.version, '5.4.220');
-  assert.equal(notes[0]?.parser_version, 3);
+  assert.equal(notes[0]?.parser_version, 4);
   assert.deepEqual(notes[0]?.tags, ['made']);
   assert.equal(f.objects.versions.get('raw/synthetic-id')?.at(-1)?.tags.outcome, 'note');
   assert.equal(f.logs.at(-1)?.duplicate, true);
@@ -650,6 +650,30 @@ test('unsupported attachments still file raw-only notes; refused media remains l
   assert.equal((n.attachments as Item[]).length, 2);
   assert.equal((n.attachments as Item[])[1]?.refused, true);
   assert.equal(n.media, undefined);
+});
+test("the daily email's own photos coming back on a reply are not kept", async () => {
+  // Proton Mail for Android attaches the quoted email's inline photos again
+  // (2026-12-06): by its file name, or by its Content-ID alone.
+  const uuid = 'c5f04143-b7a7-4432-8991-c5e9b3f43be2',
+    other = '0b0e7a52-8c1e-4c55-9a0b-2f6d1e4c9a11',
+    raw =
+      'From: ada@example.com\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n' +
+      '--b\r\nContent-Type: text/plain\r\n\r\nThe menu\r\n' +
+      `--b\r\nContent-Type: image/jpeg\r\nContent-Disposition: attachment; filename=${uuid}.photo.jpg\r\n\r\nnot ours to keep\r\n` +
+      `--b\r\nContent-Type: image/jpeg\r\nContent-ID: <${other}.photo@notes.example.com>\r\nContent-Disposition: inline\r\n\r\nnor this\r\n` +
+      '--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=menu.pdf\r\n\r\n%PDF-test\r\n--b--',
+    f = await replyFixture(raw);
+  await inbound.process(ses(), f.services);
+  const n = (await f.store.dayNotes('u', '2026-10-11'))[0]!;
+  assert.equal(n.text, 'The menu');
+  assert.deepEqual(
+    (n.attachments as Item[]).map((a) => a.filename),
+    ['menu.pdf']
+  );
+  assert.deepEqual(
+    (n.media as Item[]).map((m) => m.name),
+    ['menu.pdf']
+  );
 });
 test('a PDF attached to a reply is kept on its note, with its name, like a web upload', async () => {
   const raw =

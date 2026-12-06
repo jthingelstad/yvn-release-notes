@@ -49,3 +49,12 @@ test('parser enforces bounded raw/header limits and HTML never runs scripts', as
   );
   assert.equal(p.htmlToText('<a href="file:///etc/passwd">local</a>'), 'local');
 });
+test("ourPhoto knows the daily email's inline photos by file name or Content-ID", () => {
+  const uuid = 'c5f04143-b7a7-4432-8991-c5e9b3f43be2';
+  assert.equal(p.ourPhoto({ filename: `${uuid}.photo.jpg`, cid: '' }), true);
+  assert.equal(p.ourPhoto({ filename: `${uuid.toUpperCase()}.photo.jpg`, cid: '' }), true);
+  assert.equal(p.ourPhoto({ filename: '', cid: `${uuid}.photo@notes.example.com` }), true);
+  assert.equal(p.ourPhoto({ filename: 'IMG_0001.jpg', cid: '' }), false);
+  assert.equal(p.ourPhoto({ filename: 'my.photo.jpg', cid: 'ii_abc123' }), false);
+  assert.equal(p.ourPhoto({ filename: `x${uuid}.photo.jpg`, cid: '' }), false);
+});

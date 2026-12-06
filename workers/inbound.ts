@@ -31,10 +31,10 @@ import {
   anchors,
   MAX_RAW_BYTES,
   type MailHeaders,
-  leaves
+  fileParts
 } from '../packages/mail/parse.ts';
 import { lateMessage, messageId, noticeMessage, type NoticeReason } from '../packages/mail/compose.ts';
-export const PARSER_VERSION = 3,
+export const PARSER_VERSION = 4,
   REPLY_WINDOW = 72 * 3600,
   LATE_NOTICES_A_DAY = 3,
   NOTICES_A_DAY = 3,
@@ -320,9 +320,7 @@ export async function file(
     named = text ? anchors(msg) : {};
     const refused: number[] = [];
     photos = media.found(
-      leaves(msg)
-        .filter((p) => p.disposition === 'attachment' || !p.type.startsWith('text/'))
-        .map((p) => ({ type: p.type, filename: p.filename, data: p.content })),
+      fileParts(msg).map((p) => ({ type: p.type, filename: p.filename, data: p.content })),
       refused,
       cameFrom
     );

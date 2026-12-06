@@ -20,6 +20,8 @@ export interface MimePart {
   type: string;
   disposition: string;
   filename: string;
+  /** The part's Content-ID, without its angle brackets ('' when none). */
+  cid: string;
   content: Buffer;
   text: string;
   parts: MimePart[];
@@ -91,6 +93,9 @@ export async function parseMessage(raw: Buffer): Promise<MimePart> {
       type,
       disposition,
       filename: d?.params.filename ?? c?.params.name ?? '',
+      cid: String(parsed.headers.get('content-id') ?? '')
+        .trim()
+        .replace(/^<|>$/g, ''),
       content: Buffer.alloc(0),
       text: '',
       parts: []
@@ -305,8 +310,22 @@ export function anchors(part: MimePart): Record<string, string> {
       for (const [url, words] of Object.entries(html(p.text).anchors)) out[url] ??= words;
   return out;
 }
+/** The daily email's own inline photos, as workers/send.ts names them: a
+ * Content-ID `<uuid>.photo@<domain>` and a file `<uuid>.photo.jpg`. Some mail
+ * apps attach them again to a reply (Proton Mail for Android, found
+ * 2026-12-06). Kept, one would show in the next morning's Yesterday, come
+ * back on that reply, and land on every day after, so they are not the
+ * subscriber's files and are never kept. */
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const OUR_PHOTO_FILE = new RegExp(`^${UUID}\\.photo\\.jpg$`, 'i'),
+  OUR_PHOTO_CID = new RegExp(`^${UUID}\\.photo@`, 'i');
+export const ourPhoto = (p: Pick<MimePart, 'filename' | 'cid'>): boolean =>
+  OUR_PHOTO_FILE.test(p.filename) || OUR_PHOTO_CID.test(p.cid);
+/** The parts a reply carries as files: every attachment or non-text leaf
+ * but the daily email's own photos coming back (`ourPhoto`). */
+export function fileParts(part: MimePart): MimePart[] {
+  return leaves(part).filter((p) => (p.disposition === 'attachment' || !p.type.startsWith('text/')) && !ourPhoto(p));
+}
 export function attachments(part: MimePart): AttachmentInfo[] {
-  return leaves(part)
-    .filter((p) => p.disposition === 'attachment' || !p.type.startsWith('text/'))
-    .map((p) => ({ content_type: p.type, filename: p.filename, size: p.content.length }));
+  return fileParts(part).map((p) => ({ content_type: p.type, filename: p.filename, size: p.content.length }));
 }

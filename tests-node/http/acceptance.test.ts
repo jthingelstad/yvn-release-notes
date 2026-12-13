@@ -16,9 +16,9 @@ async function freePort() {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   return port;
 }
-async function waitMessage(child: ChildProcess, value: string) {
+async function waitMessage(child: ChildProcess, value: string, timeout = 5000) {
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('Subprocess message timeout')), 5000);
+    const timer = setTimeout(() => reject(Error('Subprocess message timeout')), timeout);
     const listener = (message: unknown) => {
       if (message === value) {
         clearTimeout(timer);
@@ -46,7 +46,7 @@ test(
       child = spawn(
         process.execPath,
         ['--import', 'tsx', 'tools/dev-server.ts', '--port', String(port), '--fake-places', '--fake-links'],
-        { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
+        { cwd, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }
       );
     let logs = '';
     child.stdout!.on('data', (b) => {
@@ -56,16 +56,11 @@ test(
       logs += String(b);
     });
     t.after(() => stop(child));
-    let ready = false;
-    for (let i = 0; i < 100; i++) {
-      try {
-        const r = await fetch(origin + '/dev-runtime/');
-        ready = (await r.json()).runtime === 'node24-hono';
-        if (ready) break;
-      } catch {}
-      await delay(20);
-    }
-    assert.equal(ready, true);
+    // Under parallel compilation the server can take longer than two
+    // seconds to import. Wait for the socket before testing the runtime.
+    await waitMessage(child, 'ready', 10000);
+    const runtime = await fetch(origin + '/dev-runtime/');
+    assert.equal((await runtime.json()).runtime, 'node24-hono');
     async function request(method: string, path: string, cookie = '', body?: unknown) {
       const r = await fetch(origin + path, {
         method,

@@ -21,6 +21,11 @@ Changelog is the fast way in, with your notes along. Your account and its settin
 
 It numbers itself the way Release Notes numbers you. It started on October 29, 2026, so that day is 0.0.0, and the foot of its Settings names the version and the build. Newest first.
 
+## 0.0.45 · December 13
+
+- **A note saved offline is never lost or doubled:** it keeps its words and files on your phone until Release Notes has them, and if Changelog sends it again, even weeks later, you still get one copy.
+- **After you sign in to another account,** a note from the share sheet or Siri goes only to the account Changelog is signed in to now.
+
 ## 0.0.12 · November 10
 
 - **See your voice memo listening:** while you record, bars under the clock rise and fall with your voice, newest at the right. They lie flat as dots when the microphone hears nothing.

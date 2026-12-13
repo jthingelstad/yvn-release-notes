@@ -906,6 +906,7 @@ export async function captureNote(
   }
 }
 let runtimeStore: Store | undefined, runtimeObjects: Objects | undefined;
+import { retryFiles } from '../packages/backend/cleanup.ts';
 export async function handler(event: unknown): Promise<OAuthRow> {
   if (runtimeSelfTest(event)) return runtimeSelfTest(event)!;
   runtimeStore ??= new Store(
@@ -915,6 +916,10 @@ export async function handler(event: unknown): Promise<OAuthRow> {
     process.env.TABLE ?? process.env.TABLE_NAME ?? ''
   );
   runtimeObjects ??= createObjects(process.env.MAIL_BUCKET ?? '', process.env.AWS_REGION ?? 'us-east-1');
+  // The schedule can only drain work already authorized by a committed
+  // transaction. No object keys or account identifiers come from the event.
+  if (event && typeof event === 'object' && 'drainCleanup' in event && event.drainCleanup === true)
+    return retryFiles(runtimeStore, runtimeObjects, bareLine);
   return captureNote(event, {
     store: runtimeStore,
     objects: runtimeObjects,

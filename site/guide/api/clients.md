@@ -26,7 +26,7 @@ Signing in is OAuth's authorization code with PKCE, and what it gives your app i
 
 Keep every note on the device the moment it's written, then send it. With no connection, hold it in a queue and send it later, oldest first.
 
-- Make each note's `Idempotency-Key` once, when it's saved, and send that same key on every try. A note that did arrive is answered again, never added twice. A key holds for 7 days, so send what's queued within that. It holds for the account, not the token: after the person signs in again, send the queue through the new token with the same keys.
+- Make each note's `Idempotency-Key` once, when it's saved, and send that same key on every try. A note that did arrive is answered again, never added twice. For offline notes use `POST /v1/notes?durable=true` with that key (1.23.0). The original note reference stays with the account even after deletion, so a retry cannot bring a note back. Earlier servers and other writes keep keys for 7 days. It holds for the account, not the token: after the person signs in again, send the queue through the new token with the same keys.
 - Keep the `account` from `GET /v1/me` with each queued note, and send it only through a token whose `account` matches. Someone who signs in to a different account never sends it another account's notes.
 - Send `written_at`, the moment the words were typed. A note typed just before midnight and sent just after files to the day it was typed.
 - After a timeout, `busy` or `unavailable`, try again later with the same key, waiting longer each time. Take a note out of the queue only when it was filed, or on an answer that trying again can't fix, like `text_required` or `too_large`, and show the person why.

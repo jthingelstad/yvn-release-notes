@@ -40,10 +40,15 @@
   },
   "info": {
     "title": "Release Notes API",
-    "version": "1.22.2",
+    "version": "1.23.0",
     "summary": "Add notes to Release Notes and read them back, from a terminal, a script or an app.",
-    "description": "Make a token in Release Notes under Settings, API tokens, and send it as `Authorization: Bearer rn_...`. An app can sign in instead, with OAuth for the resource /v1: the owner chooses the token it gets. Notes come from the owner, shown with “via <token name>”. With `media:write`, a note takes photos, recordings and PDFs, uploaded first to a signed form, and a new note can have a place. With the `upcoming` scope, a token keeps Upcoming dates too, and reads the reminders each morning carries. With `notes:read`, a token reads the whole archive and writes nothing (1.15.0). The guide is at /guide/api/, all of it in one file for agents at /guide/api/llms.txt, and what each version added at /guide/api/changelog/.\n\nBodies are JSON in UTF-8, at most 256 KB, which holds the longest note with every character escaped. With `Accept: text/plain`, any answer is text instead: a line, or a line for each thing a list holds, and a note’s words as they are.\n\nEvery write but an upload form and Here takes an optional `Idempotency-Key`; its receipt answers the same request again for 7 days, sent through any token of the account. A write that counts toward a limit says where it stands in `RateLimit-*`; a replay counts nothing.\n\nA day in UTC, an account may add 100 notes, make 200 other changes, save Upcoming 50 times and name 100 spots across its tokens, and upload 200 files with the web's; each token may read 2,000 times.",
+    "description": "Make a token in Release Notes under Settings, API tokens, and send it as `Authorization: Bearer rn_...`. An app can sign in instead, with OAuth for the resource /v1: the owner chooses the token it gets. Notes come from the owner, shown with “via <token name>”. With `media:write`, a note takes photos, recordings and PDFs, uploaded first to a signed form, and a new note can have a place. With the `upcoming` scope, a token keeps Upcoming dates too, and reads the reminders each morning carries. With `notes:read`, a token reads the whole archive and writes nothing (1.15.0). The guide is at /guide/api/, all of it in one file for agents at /guide/api/llms.txt, and what each version added at /guide/api/changelog/.\n\nBodies are JSON in UTF-8, at most 256 KB, which holds the longest note with every character escaped. With `Accept: text/plain`, any answer is text instead: a line, or a line for each thing a list holds, and a note’s words as they are.\n\nEvery write but an upload form and Here takes an optional `Idempotency-Key`; its receipt answers the same request again for 7 days by default, sent through any token of the account. A write that counts toward a limit says where it stands in `RateLimit-*`; a replay counts nothing.\n\nA day in UTC, an account may add 100 notes, make 200 other changes, save Upcoming 50 times and name 100 spots across its tokens, and upload 200 files with the web's; each token may read 2,000 times.",
     "x-changes": [
+      {
+        "version": "1.23.0",
+        "date": "2026-12-12",
+        "summary": "GET /v1/map/pins?totals=false skips the archive count. POST /v1/notes?durable=true with an Idempotency-Key keeps the original note reference until account deletion. Other receipts still last seven days. Concurrent identical edits and deletes replay the successful response."
+      },
       {
         "version": "1.22.2",
         "date": "2026-11-09",
@@ -424,6 +429,20 @@
         "tags": [
           "Notes"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "name": "durable",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "With an Idempotency-Key, remember the note reference until account deletion, even after deleting the note. Since 1.23.0."
+          }
+        ],
         "operationId": "createNote",
         "summary": "Add a note",
         "description": "A note in the owner's own voice, shown with “via <token name>” on the web. Hashtags in the text are its tags, in any script since 1.7.1. A `text/plain` body is the note’s text alone, and so is a form that is not a `NoteForm`; a multipart body is refused. With neither `date` nor `written_at`, it files to today. With `uploads` (and the `media:write` scope) it takes those files, and then needs no text. A `place` is a city from `GET /v1/places` or the `place` from `POST /v1/places/here`, sent back as it came, and kept as sent: its shape is checked, not the place.",
@@ -483,11 +502,6 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Idempotency-Key"
-          }
-        ],
         "security": [
           {
             "token": [
@@ -2642,6 +2656,15 @@
         "description": "Only a note’s own place makes a pin; one a note inherits from its day never does. A client draws its own map. `q` and `tag` keep the pins of the notes a search finds (1.19.0). A page stops at about 1 MB: follow `next` until it is null. Needs `notes:read` or `notes:all`.",
         "parameters": [
           {
+            "name": "totals",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "description": "Pass false to omit the archive count (1.23.0)."
+          },
+          {
             "name": "q",
             "in": "query",
             "description": "Only the notes with every word, as `searchNotes` finds them: at most ten words or quoted phrases.",
@@ -4110,7 +4133,7 @@
           },
           "api_version": {
             "type": "string",
-            "example": "1.22.2"
+            "example": "1.23.0"
           }
         }
       },
@@ -5700,14 +5723,13 @@
       "MapPins": {
         "type": "object",
         "required": [
-          "notes",
           "pins",
           "next"
         ],
         "properties": {
           "notes": {
             "type": "integer",
-            "description": "Every note in the archive, placed or not."
+            "description": "Every note in the archive, placed or not. Omitted with totals=false."
           },
           "pins": {
             "type": "array",

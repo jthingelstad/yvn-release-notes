@@ -1,5 +1,7 @@
 /** One DynamoDB table, preserving the Python archive's keys, fields and conditions.
  * All SDK commands use native document values, including Set for import ledgers.
+ * CLEANUP / <uuid> holds detached media and raw object keys only until
+ * deletion succeeds. Capture retries the pending work every quarter hour.
  * Reads never rely on TTL removal. Callers enforce credential expirations.
  * USER#/PROFILE, NOTE#, DAY#, PAUSE#, WEATHER#, PLACE#, EXPORT, SESSION#,
  * Nested OAuth ownership rows use OAUTHUSER ROW#; content-free MCP metadata
@@ -77,9 +79,8 @@
  * pointer stays 30 days with `revoked`, so its client is told so. A token's note is
  * NOTE#<day>#t-<id> (`source` api, `connection` the token's id, `token` its
  * name and `client` the User-Agent's product), its receipts the account's,
- * CAPTURE#api#<key hash> for 7 days, whichever of its tokens wrote them
- * (API 1.4.0; before, each token's own CAPTURE#<token id>#<key hash>, read
- * and guarded against until PER_TOKEN_RECEIPTS_UNTIL), its daily counts
+ * CAPTURE#api#<key hash> for 7 days (no expiry for durable creates,
+ * deleted with the account), its daily counts
  * MCPMETA#<owner> / WRITERATE#v1-create# and WRITERATE#v1-change#<UTC day>
  * for the account, and its reads MCPMETA#<owner> / TOKENREADS#<id>#<UTC day>.
  * USER#<owner> / CHECKIN#<at>#<id> is a check-in (domain/check-ins.ts,
@@ -136,6 +137,7 @@ import {
   type FeedbackAnswer,
   type FeedbackItem
 } from '../domain/feedback.ts';
+import type { Cleanup } from './cleanup.ts';
 import type { UpcomingChange } from './upcoming.ts';
 import type { DocumentSender, Item, Key, MailCounter, Purpose, SessionInput } from './store-types.ts';
 export { Subscriber } from './store-types.ts';
@@ -828,6 +830,26 @@ export class Store {
       })
     ).sort((a, b) => compare(written(a), written(b)) || compare(String(a.sk), String(b.sk)));
   }
+  /** Key order, with back pressure from the caller. The inclusive lower
+   * bound also works if the last pin was deleted between pages. */
+  async *noteBatches(user: string, recent = false, start = 'NOTE#0000-00-00#'): AsyncGenerator<Item[]> {
+    let cursor: Key | undefined;
+    do {
+      const page = await this.client.send(
+        new QueryCommand({
+          TableName: this.tableName,
+          KeyConditionExpression: 'pk = :u AND sk BETWEEN :a AND :b',
+          ExpressionAttributeValues: { ':u': 'USER#' + user, ':a': start, ':b': 'NOTE#9999-99-99$' },
+          ...(recent
+            ? { ScanIndexForward: false, ProjectionExpression: 'sk', Limit: 64 }
+            : { ConsistentRead: true, Limit: 512 }),
+          ...(cursor ? { ExclusiveStartKey: cursor } : {})
+        })
+      );
+      yield page.Items ?? [];
+      cursor = page.LastEvaluatedKey;
+    } while (cursor);
+  }
   async allNotes(user: string, consistent = false) {
     return this.notesBetween(user, '0000-00-00', '9999-99-99', consistent ? { ConsistentRead: true } : {});
   }
@@ -1252,6 +1274,38 @@ export class Store {
         ExpressionAttributeValues: { ':t': value, ':n': n }
       })
     );
+  }
+  cleanupWrites(job: Cleanup | null): Ops {
+    return job ? [this.putOperation(job, { ConditionExpression: 'attribute_not_exists(pk)' })] : [];
+  }
+  async pendingCleanup(from?: string): Promise<Cleanup[]> {
+    const result = await this.client.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: from ? 'pk = :queue AND sk >= :from' : 'pk = :queue',
+        ExpressionAttributeValues: { ':queue': 'CLEANUP', ...(from ? { ':from': from } : {}) },
+        Limit: 20
+      })
+    );
+    return (result.Items ?? []) as Cleanup[];
+  }
+  async finishCleanup(job: Cleanup) {
+    await this.del({ pk: 'CLEANUP', sk: job.sk });
+  }
+  private deletionGuard(old: Item) {
+    const guard = this.noteAsRead(old);
+    if (old.media) {
+      guard.ConditionExpression += ' AND media = :media';
+      guard.ExpressionAttributeValues[':media'] = old.media;
+    }
+    return guard;
+  }
+  async deleteWebNote(old: Item, job: Cleanup | null) {
+    const guard = this.deletionGuard(old);
+    return this.transact([
+      { Delete: { TableName: this.tableName, Key: { pk: String(old.pk), sk: String(old.sk) }, ...guard } },
+      ...this.cleanupWrites(job)
+    ]);
   }
   async deleteNote(user: string, day: string, id: string) {
     return (await this.del(key(user, `NOTE#${day}#${id}`), { ReturnValues: 'ALL_OLD' })).Attributes ?? null;
@@ -2920,21 +2974,6 @@ export class Store {
       }
     ];
   }
-  /** A receipt under an older key that must not still answer: a `/v1` write
-   * commits only while none is live there (tokens.ts, PER_TOKEN_RECEIPTS_UNTIL),
-   * as the receipt it writes commits only while none is live under its own. */
-  receiptAbsent(user: string, sk: string, now: number): Ops {
-    return [
-      {
-        ConditionCheck: {
-          TableName: this.tableName,
-          Key: key(user, sk),
-          ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
-          ExpressionAttributeValues: { ':now': now }
-        }
-      }
-    ];
-  }
   /** A token's client signs out: the token is refused from its next request,
    * and Settings removes it for good (tokens.ts). */
   async revokeToken(token: Item) {
@@ -3114,8 +3153,8 @@ export class Store {
     ];
   }
   /** The owner takes one file off a note on the web. */
-  async removeMedia(old: Item, n: number, at: string) {
-    return this.transact(this.fileRemoval(old, n, at));
+  async removeMedia(old: Item, n: number, at: string, job: Cleanup | null = null) {
+    return this.transact([...this.fileRemoval(old, n, at), ...this.cleanupWrites(job)]);
   }
   /** A token takes one file off a note (`/v1` 1.17.0), with `media:write`, and
    * `notes:all` on a note it didn't write. */
@@ -3236,6 +3275,12 @@ export class Store {
     extra: Ops = []
   ) {
     const mine = old.source === 'api' && old.connection === token.id;
+    const guard = this.deletionGuard(old);
+    if (mine) {
+      guard.ConditionExpression += ' AND #src = :api AND #c = :token';
+      Object.assign(guard.ExpressionAttributeNames, { '#src': 'source', '#c': 'connection' });
+      Object.assign(guard.ExpressionAttributeValues, { ':api': 'api', ':token': token.id });
+    }
     return this.transact([
       this.profileProof(String(token.user_id)),
       ...this.tokenProof(token, now, mine ? 'notes:write' : ['notes:write', 'notes:all']),
@@ -3243,13 +3288,7 @@ export class Store {
         Delete: {
           TableName: this.tableName,
           Key: { pk: String(old.pk), sk: String(old.sk) },
-          ...(mine
-            ? {
-                ConditionExpression: '#src = :api AND #c = :token AND #r = :revision',
-                ExpressionAttributeNames: { '#r': 'revision', '#c': 'connection', '#src': 'source' },
-                ExpressionAttributeValues: { ':api': 'api', ':token': token.id, ':revision': old.revision }
-              }
-            : this.noteAsRead(old))
+          ...guard
         }
       },
       ...this.agentReceipts(receipt, audit, rate, previous, now),

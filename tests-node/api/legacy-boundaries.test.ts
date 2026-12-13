@@ -365,7 +365,7 @@ test('sessions renew at daily boundary with USER index, expire idle, replace on 
   s.setNow(initial + 86400 + auth.SESSION_IDLE);
   assert.equal((await s.call('GET', '/api/me', undefined, idle)).response.status, 401);
 });
-test('file deletion failure preserves note/account and a deletion code cannot authenticate sign-in', async () => {
+test('note deletion queues storage failures, account deletion fails closed and a deletion code cannot authenticate sign-in', async () => {
   const s = await setup(),
     token = await s.session(),
     raw = 'raw/fictional';
@@ -374,8 +374,13 @@ test('file deletion failure preserves note/account and a deletion code cannot au
   s.objects.remove = async () => {
     throw new Error('private storage failure');
   };
-  assert.equal((await s.call('DELETE', '/api/days/2026-10-12/notes/mail', undefined, token)).response.status, 503);
-  assert.ok(await s.store.note('u', '2026-10-12', 'mail'));
+  assert.equal((await s.call('DELETE', '/api/days/2026-10-12/notes/mail', undefined, token)).response.status, 200);
+  assert.ok(!(await s.store.note('u', '2026-10-12', 'mail')));
+  assert.deepEqual(
+    (await s.store.pendingCleanup()).map((job) => job.objects),
+    [[raw]]
+  );
+  await s.store.putNote('u', '2026-10-12', 'other', { text: 'Second note', raw_key: 'raw/other' });
   const deletion = auth.newToken();
   await s.store.putLogin(
     auth.digest(deletion),
@@ -389,6 +394,6 @@ test('file deletion failure preserves note/account and a deletion code cannot au
   assert.equal((await s.call('POST', '/api/auth/verify', { token: deletion })).response.status, 400);
   assert.equal((await s.call('DELETE', '/api/me', { code: '654321' }, token)).response.status, 503);
   assert.ok(await s.store.profile('u'));
-  assert.ok(await s.store.note('u', '2026-10-12', 'mail'));
+  assert.ok(await s.store.note('u', '2026-10-12', 'other'));
   assert.ok(!JSON.stringify(s.logs).includes('private storage failure'));
 });

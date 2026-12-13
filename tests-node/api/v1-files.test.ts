@@ -575,3 +575,30 @@ test('the routes reach files and Here through capture, and the router answers th
   assert.equal((await call('POST', '/v1/places/here', dates.token, spot)).error.code, 'scope_required');
   assert.equal((await call('GET', '/v1/places/here', plain.token)).status, 405);
 });
+
+import { retryFiles } from '../../packages/backend/cleanup.ts';
+test('a replayed delete leaves a failed cleanup available for the worker', async () => {
+  const s = setup(),
+    t = await make(s.ctx),
+    photo = await upload(s, t.token, 'image/png', png(), 'lake.png'),
+    made = await s.write(t.token, 'notes.create', { uploads: [{ upload: photo.upload, type: photo.type }] }),
+    ref = (made.body as OAuthRow).note as OAuthRow,
+    key = String((notes(s)[0]!.media as OAuthRow[])[0]!.key),
+    thumb = media.thumbKey(key);
+  // The thumbnail the stream reader makes beside it.
+  await s.objects.put(thumb, Buffer.from('thumb'), { type: 'image/jpeg' });
+
+  const del = () => s.write(t.token, 'notes.delete', { date: ref.date, id: ref.id }, 'gone');
+  const remove = s.objects.remove.bind(s.objects);
+  s.objects.remove = async () => {
+    throw new Error('offline');
+  };
+  assert.equal((await del()).status, 204);
+  assert.equal((await del()).replayed, true);
+  assert.ok(live(s.objects, key));
+  s.objects.remove = remove;
+  await retryFiles(s.ctx.store, s.objects, () => {});
+  assert.ok(!live(s.objects, key));
+  assert.ok(!live(s.objects, thumb));
+  assert.deepEqual(await s.ctx.store.pendingCleanup(), []);
+});

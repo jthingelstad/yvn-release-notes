@@ -7,13 +7,14 @@ import type { Item } from '../../packages/backend/store-types.ts';
 import { collect, type Link } from '../../packages/backend/links.ts';
 import { unlockedBy } from '../../packages/backend/badges.ts';
 import type { Unlocked } from '../../packages/domain/badges.ts';
+import { cleanupFor, finishFiles } from '../../packages/backend/cleanup.ts';
 import * as media from '../../packages/backend/media.ts';
 import { keepDay, placeOf } from '../../packages/backend/weather.ts';
 import { localDay, iso, validTimezone } from '../../packages/domain/dates.ts';
 import { computeVersion } from '../../packages/domain/version.ts';
 import { noteTags, tagFields } from '../../packages/domain/tags.ts';
 import { isRich, RICH } from '../../packages/domain/rich.ts';
-import { WEB_NOTES_A_DAY, noteWords, type NoteRecord } from '../../packages/domain/notes.ts';
+import { WEB_NOTES_A_DAY, noteWords } from '../../packages/domain/notes.ts';
 import { again, badgeEvents, recordActivity } from '../../packages/backend/activity.ts';
 import type { ActivityEvent } from '../../packages/domain/activity.ts';
 import { json, body, dayFrom, tagsFrom, textFrom } from './requests.ts';
@@ -146,13 +147,9 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
         entry = had.find((m) => Number(m.n) === n);
       if (!entry) reject(404, 'media');
       if (had.length === 1 && !noteWords(String(note.text ?? ''))) reject(400, 'last-file');
-      if (await store.removeMedia(note, n, iso(ctx.now))) {
-        await Promise.allSettled(
-          media
-            .keys({ media: [entry] } as NoteRecord)
-            .filter((k) => k.startsWith(`media/${uid}/`))
-            .map((k) => ctx.objects.remove(k))
-        );
+      const job = cleanupFor(uid, note, entry);
+      if (await store.removeMedia(note, n, iso(ctx.now), job)) {
+        await finishFiles(store, ctx.objects, job, (f) => service.log(f));
         await record([{ kind: 'note.files', id: again(id!), fields: { via: 'web', day, note: id!, removed: 1 } }]);
         return json(
           await noteView(media.withoutFile(note, n, iso(ctx.now)), String(p.tz), Boolean(p.transcribe), links)
@@ -241,12 +238,9 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
     ]);
     return json(await noteView(item, String(p.tz), Boolean(p.transcribe), links));
   }
-  for (const key of [
-    ...(String(old.raw_key ?? '').startsWith('raw/') ? [String(old.raw_key)] : []),
-    ...media.keys(old, uid)
-  ])
-    await ctx.objects.remove(key);
-  await store.deleteNote(uid, day, id!);
+  const job = cleanupFor(uid, old);
+  if (!(await store.deleteWebNote(old, job))) reject(409, 'busy');
+  await finishFiles(store, ctx.objects, job, (f) => service.log(f));
   await record([
     {
       kind: 'note.deleted',
@@ -255,6 +249,5 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
     }
   ]);
   if (old.place) await keepWeather(service, uid, p, day, true);
-  for (const key of media.thumbKeys(old, uid)) await ctx.objects.remove(key);
   return json({ ok: true });
 }

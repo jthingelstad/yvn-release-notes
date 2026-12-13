@@ -10,7 +10,6 @@ import { MAX_NOTE } from '../../packages/domain/notes.ts';
 import { captureNote } from '../../workers/capture.ts';
 import {
   accountId,
-  PER_TOKEN_RECEIPTS_UNTIL,
   Tokens,
   TOKEN_FORMAT,
   TOKENS_MAX,
@@ -18,7 +17,6 @@ import {
   V1_RECEIPT_SECONDS,
   clientProduct
 } from '../../packages/backend/tokens.ts';
-import { fingerprint } from '../../server/mcp/common.ts';
 import { OAuthService, publicOAuth, type OAuthRow } from '../../packages/backend/oauth.ts';
 import { activityKey, activityTime } from '../../packages/domain/activity.ts';
 import { computeVersion, lifeCount } from '../../packages/domain/version.ts';
@@ -566,63 +564,47 @@ test('an Idempotency-Key holds for the account: another of its tokens gets the f
   assert.equal(notes('u').length, 1);
 });
 
-test('until PER_TOKEN_RECEIPTS_UNTIL, a receipt kept under its token before 1.4.0 still answers that token', async () => {
-  const { ctx, app } = setup(),
-    made = await make(ctx),
-    other = await make(ctx, { name: 'Terminal' }),
-    text = 'Sent before the release',
-    post = (t: Made, key: string, words = text) =>
-      call(app, 'POST', '/v1/notes', { token: t.token, body: { text: words }, headers: { 'idempotency-key': key } }),
-    answer = { note: { id: 't-' + 'a'.repeat(32), date: TODAY, version: VERSION, revision: '1', files: 0 } },
-    // A receipt as 1.3.0 kept it, under the token's own id.
-    legacy = (key: string, expires = NOW - 3600 + V1_RECEIPT_SECONDS) => ({
-      pk: 'USER#u',
-      sk: 'CAPTURE#' + made.id + '#' + digest(key),
-      request_hash: fingerprint({ api: 'notes.create', arguments: { text } }),
-      result: JSON.stringify({ status: 201, body: answer }),
-      expires_at: expires
-    }),
-    notes = () => ctx.store.memory.all().filter((r) => String(r.sk).startsWith('NOTE#'));
-  assert.ok(NOW < PER_TOKEN_RECEIPTS_UNTIL);
-  ctx.store.seed(legacy('k-old'));
-  const replayed = await post(made, 'k-old');
-  assert.equal(replayed.status, 201, replayed.text);
-  assert.equal(replayed.response.headers.get('idempotent-replayed'), 'true');
-  assert.deepEqual(replayed.json, answer);
-  assert.equal((await post(made, 'k-old', 'Other words')).error.code, 'idempotency_mismatch');
-  assert.equal(notes().length, 0);
-
-  // A write racing one by 1.3.0, whose receipt lands between the read and
-  // the commit: the commit is refused and the next attempt answers from it.
-  let raced = false;
-  ctx.store.memory.beforeSend = (command, client) => {
-    if (!raced && command.constructor.name === 'TransactWriteCommand') {
-      raced = true;
-      client.seed(legacy('k-race'));
-    }
-  };
-  const race = await post(made, 'k-race');
-  ctx.store.memory.beforeSend = undefined;
-  assert.ok(raced);
-  assert.equal(race.status, 201, race.text);
-  assert.equal(race.response.headers.get('idempotent-replayed'), 'true');
-  assert.deepEqual(race.json, answer);
-  assert.equal(notes().length, 0);
-
-  // It was that token's alone, as before 1.4.0: another token files anew.
-  const elsewhere = await post(other, 'k-old');
-  assert.equal(elsewhere.status, 201, elsewhere.text);
-  assert.equal(elsewhere.response.headers.get('idempotent-replayed'), null);
-  assert.equal(notes().length, 1);
-
-  // From the cutoff the old key is read no more, even if a receipt there
-  // were somehow still live.
-  ctx.store.seed(legacy('k-late', PER_TOKEN_RECEIPTS_UNTIL + 86400));
-  ctx.now = PER_TOKEN_RECEIPTS_UNTIL;
-  const late = await post(made, 'k-late');
-  assert.equal(late.status, 201, late.text);
-  assert.equal(late.response.headers.get('idempotent-replayed'), null);
-  assert.equal(notes().length, 2);
+test('durable offline creates survive long retries, rotation and deletion without retaining words', async () => {
+  const { app, ctx } = setup(),
+    t = await make(ctx),
+    path = '/v1/notes?durable=true',
+    headers = { 'idempotency-key': 'queue' },
+    body = { text: 'fictional journal entry' };
+  assert.equal((await call(app, 'POST', path, { token: t.token, body })).status, 400);
+  const first = await call(app, 'POST', path, { token: t.token, body, headers }),
+    ref = noteOf(first);
+  const row = ctx.store.memory.read({ pk: 'USER#u', sk: 'CAPTURE#api#' + digest('queue') })!;
+  assert.ok(row && !('expires_at' in row) && !JSON.stringify(row).includes(body.text));
+  ctx.now += 8 * 86400;
+  const fresh = await make(ctx, { name: 'New' }),
+    again = () => call(app, 'POST', path, { token: fresh.token, body, headers });
+  assert.deepEqual(noteOf(await again()), ref);
+  assert.equal(
+    (await call(app, 'DELETE', '/v1/notes/' + String(ref.date) + '/' + String(ref.id), { token: t.token })).status,
+    204
+  );
+  assert.deepEqual(noteOf(await again()), ref);
+  assert.equal((await ctx.store.allNotes('u')).length, 0);
+  assert.equal((await call(app, 'POST', path, { token: t.token, body: { text: 'different' }, headers })).status, 422);
+});
+test('overlapping identical edits and deletes replay the winner', async () => {
+  const { app, ctx } = setup(),
+    { token } = await make(ctx),
+    ref = noteOf(await call(app, 'POST', '/v1/notes', { token, body: { text: 'before' } }));
+  for (const method of ['PUT', 'DELETE']) {
+    const run = () =>
+      call(app, method, '/v1/notes/' + String(ref.date) + '/' + String(ref.id), {
+        token,
+        headers: { 'idempotency-key': method },
+        ...(method === 'PUT' ? { body: { text: 'after', revision: ref.revision } } : {})
+      });
+    const results = await Promise.all([run(), run()]);
+    assert.deepEqual(
+      results.map((r) => r.status),
+      method === 'PUT' ? [200, 200] : [204, 204]
+    );
+    assert.equal(results.filter((r) => r.response.headers.has('idempotent-replayed')).length, 1);
+  }
 });
 
 test('note fields: dates, written_at, sizes, bodies and plain text', async () => {

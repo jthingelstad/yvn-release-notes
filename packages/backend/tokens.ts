@@ -69,14 +69,6 @@ export const V1_RECEIPT_SECONDS = 7 * 86400;
  * any token of the account, such as an app's queue sent again after it signed
  * out and back in, answers the first result. Another account never sees it. */
 export const apiReceiptKey = (key: string): string => 'CAPTURE#api#' + digest(key);
-/** Before 1.4.0 each token kept its own, CAPTURE#<token id>#<key hash>. Until
- * the last of those has expired (7 days after the release, with a week to
- * spare in case it ships late), a write also reads its token's old receipt
- * and commits only while that one isn't live, so a resend begun before the
- * release isn't filed twice. After it, neither is looked at. */
-export const PER_TOKEN_RECEIPTS_UNTIL = Date.parse('2026-11-13T00:00:00Z') / 1000;
-export const perTokenReceiptKey = (tokenId: string, key: string): string => 'CAPTURE#' + tokenId + '#' + digest(key);
-
 /** The account's id as `/v1/me` answers it (API 1.4.0): opaque, and the same
  * for every token of the account, forever, so a client can tell whose account
  * a token opens. It is the SHA-256 of the internal id, a random UUID, under a

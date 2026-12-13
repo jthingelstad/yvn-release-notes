@@ -250,6 +250,12 @@ const OPERATIONS: Record<string, Doc> = {
       '`notes:read` or `notes:all`.',
     parameters: [
       {
+        name: 'totals',
+        in: 'query',
+        schema: { type: 'boolean', default: true },
+        description: 'Pass false to omit the archive count (1.23.0).'
+      },
+      {
         name: 'q',
         in: 'query',
         description:
@@ -282,6 +288,15 @@ const OPERATIONS: Record<string, Doc> = {
     responses: { '200': answer('MailLog', 'One line an email: when it came and what became of it.') }
   },
   'notes.create': {
+    parameters: [
+      {
+        name: 'durable',
+        in: 'query',
+        schema: { type: 'boolean', default: false },
+        description:
+          'With an Idempotency-Key, remember the note reference until account deletion, even after deleting the note. Since 1.23.0.'
+      }
+    ],
     operationId: 'createNote',
     summary: 'Add a note',
     description:
@@ -1422,9 +1437,9 @@ const SCHEMAS: Record<string, Doc> = {
   },
   MapPins: {
     type: 'object',
-    required: ['notes', 'pins', 'next'],
+    required: ['pins', 'next'],
     properties: {
-      notes: { type: 'integer', description: 'Every note in the archive, placed or not.' },
+      notes: { type: 'integer', description: 'Every note in the archive, placed or not. Omitted with totals=false.' },
       pins: {
         type: 'array',
         items: {
@@ -2061,7 +2076,7 @@ export function openApi(): Doc {
           'character escaped. With `Accept: text/plain`, any answer is ' +
           'text instead: a line, or a line for each thing a list holds, and a note’s words as they are.',
         `Every write but an upload form and Here takes an optional \`Idempotency-Key\`; its receipt answers ` +
-          `the same request again for ${V1_RECEIPT_SECONDS / 86400} days, sent through any token of the account. ` +
+          `the same request again for ${V1_RECEIPT_SECONDS / 86400} days by default, sent through any token of the account. ` +
           'A write that counts toward a limit says where it stands in `RateLimit-*`; a replay counts nothing.',
         `A day in UTC, an account may add ${V1_LIMITS.create} notes, make ${V1_LIMITS.change} other changes, ` +
           `save Upcoming ${V1_LIMITS.upcoming} times and name ${V1_LIMITS.here} spots across its tokens, and ` +

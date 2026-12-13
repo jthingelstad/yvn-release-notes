@@ -452,9 +452,16 @@ test('a token deletes its own note, at the revision it read, with the same proof
             Delete: {
               TableName: 'T',
               Key: { pk: 'USER#u', sk: 'NOTE#2026-10-29#t-n' },
-              ConditionExpression: '#src = :api AND #c = :token AND #r = :revision',
-              ExpressionAttributeNames: { '#r': 'revision', '#c': 'connection', '#src': 'source' },
-              ExpressionAttributeValues: { ':api': 'api', ':token': 'a', ':revision': 'r1' }
+              ConditionExpression:
+                'attribute_exists(pk) AND #t = :old AND #r = :revision AND attribute_not_exists(updated_at) AND (attribute_not_exists(media) OR size(media) = :had) AND #src = :api AND #c = :token',
+              ExpressionAttributeNames: { '#t': 'text', '#r': 'revision', '#c': 'connection', '#src': 'source' },
+              ExpressionAttributeValues: {
+                ':old': 'Coffee #walks',
+                ':had': 0,
+                ':api': 'api',
+                ':token': 'a',
+                ':revision': 'r1'
+              }
             }
           },
           ...receipts(previous)
@@ -536,8 +543,8 @@ test('with notes:all, any note is deleted as it was read: words, revision, last 
   for (const [old, condition, values] of [
     [
       { pk: 'USER#u', sk, text: 'By email', source: 'email', media: [{ n: 1 }, { n: 2 }] },
-      'attribute_exists(pk) AND #t = :old AND attribute_not_exists(#r) AND attribute_not_exists(updated_at) AND size(media) = :had',
-      { ':old': 'By email', ':had': 2 }
+      'attribute_exists(pk) AND #t = :old AND attribute_not_exists(#r) AND attribute_not_exists(updated_at) AND size(media) = :had AND media = :media',
+      { ':old': 'By email', ':had': 2, ':media': [{ n: 1 }, { n: 2 }] }
     ],
     [
       { pk: 'USER#u', sk, source: 'web', updated_at: 150 },
@@ -746,83 +753,6 @@ test('the fake table refuses a token proof for a revoked, expired, changed or na
   }
 });
 
-test('a receipt under its older per-token key is guarded by one condition check, after the receipts', async () => {
-  const { store, only } = recorder(),
-    guard = {
-      ConditionCheck: {
-        TableName: 'T',
-        Key: { pk: 'USER#u', sk: 'CAPTURE#a#h' },
-        ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
-        ExpressionAttributeValues: { ':now': 100 }
-      }
-    },
-    current = { ...receipt, sk: 'CAPTURE#api#h' };
-  assert.deepEqual(store.receiptAbsent('u', 'CAPTURE#a#h', 100), [guard]);
-  const extra = store.receiptAbsent('u', 'CAPTURE#a#h', 100);
-  assert.equal(await store.apiNoteCommit(note, null, current, audit, rate, null, token, 100, undefined, extra), true);
-  assert.equal(await store.apiNoteDelete(note, current, audit, rate, previous, token, 100, extra), true);
-  const put = (r: ReturnType<typeof receipts>) => [{ Put: { ...r[0]!.Put, Item: current } }, ...r.slice(1)];
-  assert.deepEqual(only(), [
-    [
-      'TransactWriteCommand',
-      {
-        TransactItems: [
-          profileProof,
-          tokenProof,
-          { Put: { TableName: 'T', Item: note, ConditionExpression: 'attribute_not_exists(pk)' } },
-          ...put(receipts(null)),
-          guard
-        ]
-      }
-    ],
-    [
-      'TransactWriteCommand',
-      {
-        TransactItems: [
-          profileProof,
-          tokenProof,
-          {
-            Delete: {
-              TableName: 'T',
-              Key: { pk: 'USER#u', sk: 'NOTE#2026-10-29#t-n' },
-              ConditionExpression: '#src = :api AND #c = :token AND #r = :revision',
-              ExpressionAttributeNames: { '#r': 'revision', '#c': 'connection', '#src': 'source' },
-              ExpressionAttributeValues: { ':api': 'api', ':token': 'a', ':revision': 'r1' }
-            }
-          },
-          ...put(receipts(previous)),
-          guard
-        ]
-      }
-    ]
-  ]);
-});
-
-test('the fake table refuses a write while the older receipt is live, and takes one once it has expired', async () => {
-  const current = { ...receipt, sk: 'CAPTURE#api#h' };
-  for (const [state, seeded] of [
-    ['none', null],
-    ['live', { ...receipt, expires_at: 101 }],
-    ['expired', { ...receipt, expires_at: 100 }]
-  ] as const) {
-    const s = new FakeStore(
-      [
-        { pk: 'USER#u', sk: 'PROFILE', email: 'ada@example.com' },
-        { pk: 'USER#u', sk: 'APITOKEN#a', ...token }
-      ],
-      'T'
-    );
-    if (seeded) s.seed(seeded);
-    const extra = s.receiptAbsent('u', 'CAPTURE#a#h', 100);
-    assert.equal(
-      await s.apiNoteCommit(note, null, current, audit, rate, null, token, 100, undefined, extra),
-      state !== 'live',
-      state
-    );
-    assert.equal((await s.allNotes('u')).length, state === 'live' ? 0 : 1, state);
-  }
-});
-
 test('files added to a note that has lost one prove how many it has lost', async () => {
   const { store, only } = recorder(),
     old = { ...note, media: [{ n: 2 }], media_gone: [1] },
@@ -832,4 +762,80 @@ test('files added to a note that has lost one prove how many it has lost', async
     update = input.TransactItems.find((op) => op.Update)!.Update!;
   assert.ok(String(update.ConditionExpression).endsWith(' AND size(media) = :had AND size(media_gone) = :gone'));
   assert.equal((update.ExpressionAttributeValues as Record<string, unknown>)[':gone'], 1);
+});
+
+test('detached file cleanup writes and completes only its own job', async () => {
+  const { store, only } = recorder(),
+    job = { pk: 'CLEANUP' as const, sk: 'job', owner: 'u', objects: ['media/u/files/1'] };
+  assert.deepEqual(store.cleanupWrites(job), [
+    { Put: { TableName: 'T', Item: job, ConditionExpression: 'attribute_not_exists(pk)' } }
+  ]);
+  await store.pendingCleanup();
+  await store.finishCleanup(job);
+  assert.deepEqual(only(), [
+    [
+      'QueryCommand',
+      {
+        TableName: 'T',
+        KeyConditionExpression: 'pk = :queue',
+        ExpressionAttributeValues: { ':queue': 'CLEANUP' },
+        Limit: 20
+      }
+    ],
+    ['DeleteCommand', { TableName: 'T', Key: { pk: 'CLEANUP', sk: 'job' } }]
+  ]);
+});
+
+test('two notes earning a badge in the same second keep both note events', async () => {
+  const { recordActivity } = await import('../../packages/backend/activity.ts');
+  const { FakeStore } = await import('../../packages/testing/store.ts');
+  const store = new FakeStore();
+  store.seed({ pk: 'USER#u', sk: 'PROFILE' });
+  for (const id of ['first', 'second'])
+    await recordActivity(store, 'u', 123, [
+      { kind: 'note.added', id, fields: { note: id } },
+      { kind: 'badge.earned', id: 'first', fields: {} }
+    ]);
+  const rows = await store.activityAll('u');
+  assert.equal(rows.filter((r) => r.kind === 'note.added').length, 2);
+  assert.equal(rows.filter((r) => r.kind === 'badge.earned').length, 1);
+});
+
+test('archive pages have bounded reads and use the cursor only inside the account', async () => {
+  const { store, only } = recorder();
+  for await (const batch of store.noteBatches('u', true)) assert.deepEqual(batch, []);
+  for await (const batch of store.noteBatches('u', false, 'NOTE#2026-10-13#w-x')) assert.deepEqual(batch, []);
+  const query = { TableName: 'T', KeyConditionExpression: 'pk = :u AND sk BETWEEN :a AND :b' };
+  const values = { ':u': 'USER#u', ':a': 'NOTE#0000-00-00#', ':b': 'NOTE#9999-99-99$' };
+  assert.deepEqual(only(), [
+    [
+      'QueryCommand',
+      { ...query, ExpressionAttributeValues: values, ScanIndexForward: false, ProjectionExpression: 'sk', Limit: 64 }
+    ],
+    [
+      'QueryCommand',
+      {
+        ...query,
+        ExpressionAttributeValues: { ...values, ':a': 'NOTE#2026-10-13#w-x' },
+        ConsistentRead: true,
+        Limit: 512
+      }
+    ]
+  ]);
+});
+
+test('a cleanup retry can start past permanently failed jobs', async () => {
+  const { store, only } = recorder();
+  await store.pendingCleanup('start');
+  assert.deepEqual(only(), [
+    [
+      'QueryCommand',
+      {
+        TableName: 'T',
+        KeyConditionExpression: 'pk = :queue AND sk >= :from',
+        ExpressionAttributeValues: { ':queue': 'CLEANUP', ':from': 'start' },
+        Limit: 20
+      }
+    ]
+  ]);
 });

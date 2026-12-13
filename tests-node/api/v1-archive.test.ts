@@ -422,3 +422,45 @@ test('a token may be made with notes:read alone, and keeps its scopes in order',
   assert.deepEqual(alone.scopes, ['notes:read']);
   assert.deepEqual(both.scopes, ['notes:write', 'notes:read']);
 });
+
+test('a large map resumes without rereading older pages and me stops at a gap', async () => {
+  const { ctx, app } = setup(),
+    reader = await make(ctx, ['notes:read']);
+  for (let i = 0; i < 10000; i++) {
+    const day = new Date(Date.parse(TODAY) - 86400000 * (Math.floor(i / 4) + (i >= 20 ? 1 : 0)))
+      .toISOString()
+      .slice(0, 10);
+    note(ctx, 'w-' + String(i).padStart(8, '0'), 'Fictional note about a lake walk in the afternoon. ' + i, day, {
+      source: 'web',
+      place: { city: 'Duluth', region: 'Minnesota', country: 'United States', lat: 46.7, lon: -92.1 }
+    });
+  }
+  const batches = ctx.store.noteBatches.bind(ctx.store);
+  let read = 0;
+  ctx.store.noteBatches = async function* (...args) {
+    for await (const rows of batches(...args)) {
+      read += rows.length;
+      yield rows;
+    }
+  };
+  const me = await get(app, '/v1/me', reader.token);
+  assert.equal(me.json?.streak, 5);
+  assert.equal(read, 64);
+  read = 0;
+  const seen = new Set<string>();
+  let cursor = '',
+    pages = 0;
+  do {
+    const { json } = await get(app, '/v1/map/pins?totals=false' + cursor, reader.token);
+    assert.ok(json && !('notes' in json));
+    for (const pin of json.pins as OAuthRow[]) {
+      assert.ok(!seen.has(String(pin.id)));
+      seen.add(String(pin.id));
+    }
+    pages++;
+    cursor = json.next ? '&after=' + String(json.next) : '';
+  } while (cursor);
+  assert.equal(seen.size, 10000);
+  assert.ok(pages > 1);
+  assert.ok(read <= 10000 + pages * 513, 'rows read ' + read);
+});

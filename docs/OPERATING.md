@@ -279,3 +279,21 @@ stops publishing thirteen informational metric series without changing census
 calculations or the sender schedule. Old metric history remains in CloudWatch;
 the replacement charts cover the log retention window. Revert the change to
 restore metric publication.
+
+## Detached files
+
+Web and API removals write a CLEANUP task in the same transaction as
+the change to the note. Capture retries up to 20 tasks every quarter hour
+on the sender schedule. The immediate attempt and scheduled retries are
+safe to repeat. A task remains until all its keys have been removed.
+Repeated `cleanup-pending` events warrant checking Capture and storage
+permissions. Logs contain counts only. Never copy the keys to a ticket.
+
+## Mobile compatibility
+
+With the iPhone and Android repositories beside this checkout, run
+`npm run test:clients`, or append `-- ios` or `-- android` for one.
+The runner checks both copies of the tag vectors and exercises a fresh
+loopback server for each scope, including a shared rich note. The CI
+workflow pins reviewed client snapshots. Update the corresponding SHA
+when a client changes its contract tests.

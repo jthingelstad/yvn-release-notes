@@ -236,6 +236,7 @@ test('the capture role grants every DynamoDB and S3 request the write tools make
   assert.equal((await everything('check-ins.delete-all', { confirm: 'all' })).status, 200);
   assert.equal((await api('token.revoke', {})).status, 204);
 
+  assert.deepEqual(await ctx.store.pendingCleanup(), []);
   const made = aws.granted();
   assert.ok(made.some((r) => r.action === 'dynamodb:Query'));
   assert.ok(made.some((r) => r.via === 'TransactWriteCommand ConditionCheck'));

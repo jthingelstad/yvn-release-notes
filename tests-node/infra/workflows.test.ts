@@ -21,7 +21,15 @@ function job(workflow: string, name: string) {
 }
 
 test('one workflow releases', async () => {
-  assert.deepEqual((await readdir(directory)).sort(), ['deploy.yml', 'e2e.yml', 'validate.yml']);
+  assert.deepEqual((await readdir(directory)).sort(), ['clients.yml', 'deploy.yml', 'e2e.yml', 'validate.yml']);
+});
+
+test('the mobile checks run pinned clients against fictional services without deployment credentials', async () => {
+  const clients = await read('clients.yml');
+  assert.doesNotMatch(clients, /environment:|id-token|secrets\.|configure-aws-credentials|pull_request_target/);
+  assert.equal(clients.match(/revision: [0-9a-f]{40}\n/g)?.length, 2);
+  assert.match(clients, /npm ci --ignore-scripts/);
+  assert.match(clients, /npm run test:clients/);
 });
 
 test('only the production job assumes the AWS role; the build has no token permissions', () => {

@@ -2030,3 +2030,30 @@ test('a web tags field sent as null is not sent, as /v1, MCP and Upcoming read i
     (e: { status?: number; extra?: Item }) => e.status === 400 && e.extra?.reason === 'list'
   );
 });
+
+import { retryFiles } from '../../packages/backend/cleanup.ts';
+
+test('a partial storage failure leaves a deleted web note recoverable by the cleanup worker', async () => {
+  const s = await setup();
+  const keys = ['media/u/files/1.pdf', 'media/u/files/2.pdf'];
+  for (const key of keys) await s.objects.put(key, Buffer.from('%PDF-1.4 synthetic'), { type: 'application/pdf' });
+  s.store.seed({
+    pk: 'USER#u',
+    sk: 'NOTE#2026-10-12#w-a',
+    source: 'web',
+    text: 'fictional',
+    media: keys.map((key, i) => ({ n: i + 1, kind: 'file', type: 'application/pdf', key, size: 18 }))
+  });
+  const remove = s.objects.remove.bind(s.objects);
+  s.objects.remove = async (key) => {
+    if (key === keys[1]) throw new Error('offline');
+    await remove(key);
+  };
+  assert.equal((await s.call('DELETE', '/api/days/2026-10-12/notes/w-a')).r.status, 200);
+  assert.ok(!(await s.store.note('u', '2026-10-12', 'w-a', true)));
+  assert.equal((await s.store.pendingCleanup()).length, 1);
+  s.objects.remove = remove;
+  await retryFiles(s.store, s.objects, () => {});
+  assert.deepEqual(await s.store.pendingCleanup(), []);
+  for (const key of keys) assert.ok(s.objects.versions.get(key)?.at(-1)?.deleted);
+});

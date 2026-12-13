@@ -27,7 +27,8 @@ import { live, type OAuthRow } from '../packages/backend/oauth.ts';
 import { isRich, RICH } from '../packages/domain/rich.ts';
 import { activityLog, again, badgeEvents, recordActivity, upcomingEvents } from '../packages/backend/activity.ts';
 import { addedEvents, earnedBy, unlockedBy } from '../packages/backend/badges.ts';
-import { keys as mediaKeys, MAX_FILES, nextFile, thumbKeys, withoutFile } from '../packages/backend/media.ts';
+import { cleanupFor, finishFiles, type Cleanup } from '../packages/backend/cleanup.ts';
+import { MAX_FILES, nextFile, withoutFile } from '../packages/backend/media.ts';
 import {
   chosen,
   clean,
@@ -57,8 +58,6 @@ import {
 import {
   apiReceiptKey,
   checkToken,
-  PER_TOKEN_RECEIPTS_UNTIL,
-  perTokenReceiptKey,
   SCOPE_REFUSALS,
   scopesOf,
   V1_LIMITS,
@@ -104,7 +103,7 @@ import {
   type NamedPlace
 } from '../packages/domain/check-ins.ts';
 import { iso, localDay, validDay, validTimezone } from '../packages/domain/dates.ts';
-import { MAX_NOTE, noteWords, type NoteRecord } from '../packages/domain/notes.ts';
+import { MAX_NOTE, noteWords } from '../packages/domain/notes.ts';
 import {
   TAG_REFUSALS,
   fieldTags,
@@ -138,7 +137,8 @@ export interface ApiStore extends TokenReads, TagRowStore, CheckInReads {
   note(uid: string, day: string, id: string, consistent?: boolean): Promise<OAuthRow | null>;
   tokenProof(token: OAuthRow, now: number, scope: string | readonly string[]): Ops;
   agentReceipts(receipt: OAuthRow, audit: OAuthRow, rate: OAuthRow, previous: OAuthRow | null, now: number): Ops;
-  receiptAbsent(user: string, sk: string, now: number): Ops;
+  cleanupWrites(job: Cleanup | null): Ops;
+  finishCleanup(job: Cleanup): Promise<void>;
   apiNoteCommit(
     note: OAuthRow,
     old: OAuthRow | null,
@@ -649,14 +649,11 @@ export async function writeApi(
       limit: { limit: cap, remaining, reset: untilUtcMidnight(now) }
     };
   }
-  // A receipt is the account's (API 1.4.0): a key sent again through any of
-  // its tokens gets the first answer. Until PER_TOKEN_RECEIPTS_UNTIL, a
-  // receipt written before then under this token's own key answers too, and
-  // a write commits only while none is live there.
-  const key = typeof event.key === 'string' && event.key ? event.key : randomUUID(),
+  // Retention is chosen at commit. It does not change the request fingerprint,
+  // so a queue written by an older client still replays with the same key.
+  const durable = op === 'notes.create' && event.durable === true && typeof event.key === 'string' && !!event.key,
+    key = typeof event.key === 'string' && event.key ? event.key : randomUUID(),
     receiptKey = apiReceiptKey(key),
-    legacyKey = now < PER_TOKEN_RECEIPTS_UNTIL ? perTokenReceiptKey(tid, key) : null,
-    legacyGuard = (): Ops => (legacyKey ? store.receiptAbsent(uid, legacyKey, now) : []),
     hash = fingerprint({ api: op, arguments: args }),
     limitName =
       op === 'notes.create'
@@ -826,6 +823,22 @@ export async function writeApi(
     }
     return looked;
   };
+  const replay = async (): Promise<ApiAnswer | undefined> => {
+    const receipt = await store.mcpGet('USER#' + uid, receiptKey);
+    if (live(receipt, now)) {
+      if (receipt.request_hash !== hash)
+        throw new ApiRefusal(
+          'idempotency_mismatch',
+          'That Idempotency-Key went with a different request. Use a new key for a new request.'
+        );
+      const saved = JSON.parse(String(receipt.result)) as {
+        status: number;
+        body: OAuthRow | null;
+        refilled?: string[];
+      };
+      return { status: saved.status, body: replayed(saved, args), replayed: true };
+    }
+  };
   let wiped: number | undefined;
 
   // Files a note takes, checked and copied once, on the first attempt that
@@ -838,21 +851,8 @@ export async function writeApi(
     unsure = false;
   try {
     for (let attempt = 0; attempt < 5; attempt++) {
-      let receipt = await store.mcpGet('USER#' + uid, receiptKey);
-      if (!live(receipt, now) && legacyKey) receipt = await store.mcpGet('USER#' + uid, legacyKey);
-      if (live(receipt, now)) {
-        if (receipt.request_hash !== hash)
-          throw new ApiRefusal(
-            'idempotency_mismatch',
-            'That Idempotency-Key went with a different request. Use a new key for a new request.'
-          );
-        const saved = JSON.parse(String(receipt.result)) as {
-          status: number;
-          body: OAuthRow | null;
-          refilled?: string[];
-        };
-        return { status: saved.status, body: replayed(saved, args), replayed: true };
-      }
+      const prior = await replay();
+      if (prior) return prior;
       const previous = await store.mcpGet('MCPMETA#' + uid, rateKey),
         count = Number(previous?.n ?? 0);
       const reset = untilUtcMidnight(now);
@@ -892,7 +892,7 @@ export async function writeApi(
           sk: receiptKey,
           request_hash: hash,
           result: JSON.stringify(lean && body ? leanReceipt(status, body, args) : { status, body }),
-          expires_at: now + V1_RECEIPT_SECONDS
+          ...(durable ? {} : { expires_at: now + V1_RECEIPT_SECONDS })
         });
 
       let landed: boolean, answer: ApiAnswer, after: () => Promise<void>;
@@ -955,10 +955,7 @@ export async function writeApi(
           uid,
           changed ? [{ next: item, ...(same ? { old: same } : {}) }] : [],
           stayProof(same ? [same] : []),
-          [
-            ...store.agentReceipts(receiptFor(status, body, true), audit({ checkin: id }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(status, body, true), audit({ checkin: id }), rate, previous, now)]
         );
         answer = {
           status,
@@ -1007,10 +1004,7 @@ export async function writeApi(
           uid,
           members.map((old, i) => ({ next: named[i]!, old })),
           stayProof(members),
-          [
-            ...store.agentReceipts(receiptFor(200, body), audit({ checkin: members[0]!.id }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(200, body), audit({ checkin: members[0]!.id }), rate, previous, now)]
         );
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1026,10 +1020,7 @@ export async function writeApi(
           uid,
           members.map((old) => ({ old })),
           stayProof(members),
-          [
-            ...store.agentReceipts(receiptFor(204, null), audit({ count: members.length }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(204, null), audit({ count: members.length }), rate, previous, now)]
         );
         answer = { status: 204, body: null, replayed: false, limit };
         after = async () => {
@@ -1057,7 +1048,7 @@ export async function writeApi(
           uid,
           every.map((old) => ({ old })),
           store.tokenProof(token, now, 'notes:all'),
-          [...store.agentReceipts(receiptFor(200, body), audit({ count }), rate, previous, now), ...legacyGuard()]
+          [...store.agentReceipts(receiptFor(200, body), audit({ count }), rate, previous, now)]
         );
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1118,10 +1109,7 @@ export async function writeApi(
           uid,
           writes ? [{ next, ...(old ? { old } : {}) }] : [],
           store.tokenProof(token, now, 'notes:all'),
-          [
-            ...store.agentReceipts(receiptFor(status, body), audit({ place: id }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(status, body), audit({ place: id }), rate, previous, now)]
         );
         answer = { status, body, replayed: false, limit };
         after = async () => {
@@ -1187,10 +1175,7 @@ export async function writeApi(
           uid,
           [{ ...(next ? { next } : {}), old }],
           store.tokenProof(token, now, 'notes:all'),
-          [
-            ...store.agentReceipts(receiptFor(status, body), audit({ place: id }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(status, body), audit({ place: id }), rate, previous, now)]
         );
         answer = { status, body, replayed: false, limit };
         after = async () => {
@@ -1231,10 +1216,7 @@ export async function writeApi(
           uid,
           stays.flat().map((old) => ({ old })),
           store.tokenProof(token, now, 'notes:all'),
-          [
-            ...store.agentReceipts(receiptFor(200, body), audit({ place: id, count }), rate, previous, now),
-            ...legacyGuard()
-          ]
+          [...store.agentReceipts(receiptFor(200, body), audit({ place: id, count }), rate, previous, now)]
         );
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1272,8 +1254,7 @@ export async function writeApi(
         const tagged = (wiped ??= count),
           body = { tagged };
         landed = await store.checkInWrites(uid, changes, store.tokenProof(token, now, 'notes:all'), [
-          ...store.agentReceipts(receiptFor(200, body), audit({ place: id, count: tagged }), rate, previous, now),
-          ...legacyGuard()
+          ...store.agentReceipts(receiptFor(200, body), audit({ place: id, count: tagged }), rate, previous, now)
         ]);
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1288,8 +1269,7 @@ export async function writeApi(
           body = { ...row };
         landed = await store.setPins(uid, pins, old, [
           ...store.tokenProof(token, now, 'notes:write'),
-          ...store.agentReceipts(receiptFor(200, body), audit({}), rate, previous, now),
-          ...legacyGuard()
+          ...store.agentReceipts(receiptFor(200, body), audit({}), rate, previous, now)
         ]);
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1316,8 +1296,7 @@ export async function writeApi(
         landed = (
           await context.store.upcomingBatch(uid, changes, [
             ...store.tokenProof(token, now, 'upcoming'),
-            ...store.agentReceipts(receiptFor(status, body), audit({ count: changes.length }), rate, previous, now),
-            ...legacyGuard()
+            ...store.agentReceipts(receiptFor(status, body), audit({ count: changes.length }), rate, previous, now)
           ])
         ).ok;
         answer = { status, body, replayed: false, limit };
@@ -1344,6 +1323,7 @@ export async function writeApi(
           throw new ApiRefusal('text_required', 'A note with no words keeps its last file. Delete the note instead.');
         const at = iso(now),
           body = written(withoutFile(old, n, at), d, id);
+        const job = cleanupFor(uid, old, entry);
         landed = await store.apiMediaRemove(
           old,
           n,
@@ -1354,12 +1334,11 @@ export async function writeApi(
           previous,
           token,
           now,
-          legacyGuard()
+          store.cleanupWrites(job)
         );
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
-          const ours = mediaKeys({ media: [entry] } as NoteRecord).filter((k) => k.startsWith(`media/${uid}/`));
-          if (ours.length && context.objects) await Promise.allSettled(ours.map((k) => context.objects!.remove(k)));
+          await finishFiles(store, context.objects, job, options.log ?? safeLog);
           await record([
             {
               kind: 'note.files',
@@ -1385,8 +1364,7 @@ export async function writeApi(
           rate,
           previous,
           token,
-          now,
-          legacyGuard()
+          now
         );
         answer = { status: 200, body, replayed: false, limit };
         after = async () => {
@@ -1439,8 +1417,7 @@ export async function writeApi(
           body = place ? { date: d, place: placeView(place) } : null;
         landed = await store.apiDayPlace(uid, d, place, [
           ...store.tokenProof(token, now, 'notes:all'),
-          ...store.agentReceipts(receiptFor(status, body), audit({ date: d }), rate, previous, now),
-          ...legacyGuard()
+          ...store.agentReceipts(receiptFor(status, body), audit({ date: d }), rate, previous, now)
         ]);
         answer = { status, body, replayed: false, limit };
         after = async () => {
@@ -1457,15 +1434,7 @@ export async function writeApi(
         const old = await own(),
           d = String(args.date),
           id = String(args.id),
-          // Everything behind the note, as the web's delete removes it: the
-          // email it came in (raw/) and every file and small copy.
-          files = [
-            ...new Set([
-              ...(String(old.raw_key ?? '').startsWith('raw/') ? [String(old.raw_key)] : []),
-              ...mediaKeys(old as NoteRecord, uid),
-              ...thumbKeys(old as NoteRecord, uid)
-            ])
-          ];
+          job = cleanupFor(uid, old);
         landed = await store.apiNoteDelete(
           old,
           receiptFor(204, null),
@@ -1474,13 +1443,11 @@ export async function writeApi(
           previous,
           token,
           now,
-          legacyGuard()
+          store.cleanupWrites(job)
         );
         answer = { status: 204, body: null, replayed: false, limit };
         after = async () => {
-          // Only this account's: its files, and the email behind the note.
-          const ours = files.filter((k) => k.startsWith(`media/${uid}/`) || k.startsWith('raw/'));
-          if (ours.length && context.objects) await Promise.allSettled(ours.map((k) => context.objects!.remove(k)));
+          await finishFiles(store, context.objects, job, options.log ?? safeLog);
           await record([
             {
               kind: 'note.deleted',
@@ -1619,8 +1586,7 @@ export async function writeApi(
             previous,
             token,
             now,
-            old && added.length ? added : undefined,
-            legacyGuard()
+            old && added.length ? added : undefined
           );
         } catch (error) {
           unsure = true;
@@ -1685,17 +1651,8 @@ export async function writeApi(
       const now2 = await checkToken(store, context.origin, now, 'Bearer ' + String(event.token ?? ''));
       if (!now2.ok) throw new ApiRefusal(now2.code, '');
       if (now2.token.revision !== token.revision) throw new ApiRefusal('token_revoked', '');
-      if (op.startsWith('notes.') && op !== 'notes.create') {
-        // The note itself may have moved on (a web edit meanwhile).
-        const current = await store.note(uid, String(args.date), String(args.id), true);
-        if (!current) throw new ApiRefusal('not_found', 'There is no note with that date and id.');
-        if (op === 'notes.edit' && editRevision(current) !== args.revision)
-          throw new ApiRefusal(
-            'revision_mismatch',
-            'This note changed since it was read. Read it again and redo the edit from its current text.',
-            { revision: editRevision(current) }
-          );
-      }
+      // The next iteration checks the winner's receipt before re-reading
+      // the note. A real intervening edit still fails the revision check.
       // Pins changed on the web meanwhile: read them again.
       if (op === 'tags.pinned') {
         const fresh = await store.mcpProfile(uid);
@@ -1704,6 +1661,13 @@ export async function writeApi(
       }
     }
     throw new ApiRefusal('busy', 'Try again shortly with the same Idempotency-Key.');
+  } catch (error) {
+    // A winner can also commit between the receipt lookup and validation.
+    if (error instanceof ApiRefusal && ['not_found', 'revision_mismatch', 'busy'].includes(error.code)) {
+      const prior = await replay();
+      if (prior) return prior;
+    }
+    throw error;
   } finally {
     if (claimed && context.objects) {
       const objects = context.objects;

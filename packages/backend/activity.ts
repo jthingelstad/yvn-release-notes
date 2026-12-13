@@ -31,14 +31,21 @@ export async function recordActivity(
 ): Promise<boolean> {
   if (!events.length) return true;
   const at = activityTime(now);
+  const rows = events.map((e) => activityRow(user, at, e));
   try {
+    if (await store.putActivity(user, rows)) return true;
+    // Two notes in one second can earn the same badge. Its duplicate key
+    // rejects the entire transaction. Preserve the distinct note event,
+    // still subject to the profile and insert-only conditions.
     if (
-      await store.putActivity(
-        user,
-        events.map((e) => activityRow(user, at, e))
-      )
-    )
-      return true;
+      rows.length > 1 &&
+      events[0]!.kind.startsWith('note.') &&
+      events.slice(1).every((e) => e.kind === 'badge.earned') &&
+      (await store.putActivity(user, [rows[0]!]))
+    ) {
+      log?.({ event: 'activity-unrecorded', kind: 'badge', user });
+      return false;
+    }
   } catch {
     // Counted below, like a refusal.
   }

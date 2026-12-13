@@ -49,6 +49,8 @@ Every tag you've used, with its `notes`, `days`, `first` and `last`, most used f
 
 ### GET /v1/map/pins
 
+From 1.23.0, use `totals=false` on every page to skip counting all the notes in the archive. The answer then omits `notes`.
+
 Where your notes were, as the Map's pins, oldest first, with a note's opening words. Draw them on your own map. `?after=` takes `next`. From version 1.19.0 of the API, `q` and `tag` keep only the pins of the notes a search finds, as they do on `GET /v1/search`, and each pin says its note's `written_at`. From 1.21.0 a pin has `tag_names` beside `tags`, and `tag` takes any spelling.
 
 ### GET /v1/badges

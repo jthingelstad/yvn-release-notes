@@ -258,14 +258,18 @@ There is no new DNS record, certificate or function.
     `idempotency_mismatch`. The hash is of the operation and its arguments
     alone, and a token's scopes are checked before any receipt is read, so
     a token that couldn't make the request is refused, never answered.
-  - Before 1.4.0 each token kept its own, `CAPTURE#<token id>#<key hash>`.
-    Until `PER_TOKEN_RECEIPTS_UNTIL` (2026-11-13T00:00Z: the 7 days such a
-    receipt lives, from a release about 2026-10-30, with a week to spare) a
-    write also reads that one, answers from it if it is live, and commits
-    only while it isn't (one condition check in the same transaction), so a
-    resend begun under 1.3.0 is never filed twice. Such a receipt answers
-    only the token that wrote it. After the cutoff, neither is looked at,
-    and the code for it can go.
+  - **Offline creates (1.23.0).** A client can opt into
+    `POST /v1/notes?durable=true` with an `Idempotency-Key`. Use a fresh
+    random UUID per new note, stored before the first attempt. The account
+    keeps the key hash, request digest and original note reference until
+    account deletion, even if the note is edited or deleted. No words,
+    uploads, place or badge list are kept in it. A late retry therefore
+    cannot recreate a deleted note. Replaying the receipt says the original
+    write succeeded, without claiming the note still exists. The first
+    successful write chooses the lifetime. Older servers ignore the query
+    parameter and existing seven-day receipts keep their original expiry.
+    Other operations and creates without this option retain seven days.
+    Simultaneous matching requests replay the winner after a conflict.
 - **Errors** all have one shape, with a stable code and a sentence that says
   what to do next:
 
@@ -1003,6 +1007,12 @@ Location. Past that a report is saved with no `district`. Naming and deleting
 count as `change`.
 
 ### 1.19.0: a search on the map
+
+Since 1.23.0, a client drawing only the pins can pass `totals=false` on
+every page of `GET /v1/map/pins`. This omits the `notes` archive count
+and lets the server resume near the cursor and stop once a page is full.
+The default still returns the exact archive count, including unplaced
+notes. The pin order, search and cursor format stay the same.
 
 `GET /v1/map/pins` takes `q` and `tag` as `GET /v1/search` does (the same
 words, the same refusals) and keeps the pins of the notes with every word and

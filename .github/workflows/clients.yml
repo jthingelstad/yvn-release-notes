@@ -1,0 +1,57 @@
+name: mobile clients
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/clients.yml'
+      - 'contracts/**'
+      - 'server/mcp/**'
+      - 'packages/**'
+      - 'workers/api-writes.ts'
+      - 'tools/dev-server.ts'
+      - 'tools/test-clients.ts'
+permissions: {}
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  clients:
+    name: ${{ matrix.client }} contract
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - client: ios
+            os: macos-26
+            repository: jthingelstad/changelog-ios
+            revision: f1a24d2c6b38448506ea9af9731ce5856ee120db
+          - client: android
+            os: ubuntu-latest
+            repository: QuinnChrest/changelog-for-release-notes-android
+            revision: 8b7ec1593c782d9b8b30c1bd4b24b74c459d7a30
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.revision }}
+          path: client
+          persist-credentials: false
+      - if: matrix.client == 'android'
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm run test:clients -- "${{ matrix.client }}"
+        env:
+          CLIENT_ROOT: client

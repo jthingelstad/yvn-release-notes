@@ -117,7 +117,7 @@ Where things are (each module's design comment has its contract):
   template and its fonts, with their licenses).
 - `server/app/` is the HTTP API, `server/mcp/` the separate MCP server,
   `workers/` the Event Function handlers, `packages/testing/` the fictional
-  fakes, and `tools/dev-server.ts` serves the built app and the real API
+  fakes, `tools/test-clients.ts` checks mobile compatibility against fictional accounts, and `tools/dev-server.ts` serves the built app and the real API
   against them.
 - `web/` is the React app; `scripts/make_icons.mjs` draws the logo files
   from the header mark, and `scripts/make_app_icons.mjs` makes the tab and
@@ -972,8 +972,8 @@ sign-in, which makes an API token) are built.
   a dry run counts as a read. Its activity rows carry the token's name.
 - **Receipts and ids are the account's** (Jamie, 2026-10-30: "Make that
   api change."; API 1.4.0, docs/API.md): an `Idempotency-Key` answers from
-  any token of the account (`CAPTURE#api#`), the old per-token receipt is
-  honoured until `PER_TOKEN_RECEIPTS_UNTIL`, `/v1/me` gives a derived
+  any token of the account (`CAPTURE#api#`), offline creates can request
+  account-lifetime receipts with `?durable=true`, `/v1/me` gives a derived
   `account` id and the token's `id`, and a token's activity rows carry
   `token_id`. Ownership stays the token's: it changes only the notes it
   wrote, or with `notes:all` any note. A note's place too (1.16.0); a day's

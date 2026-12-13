@@ -79,7 +79,10 @@ export async function loadDayOne(
     archives.forEach((archive) => archive.close());
   }
 }
-export async function main(args = process.argv.slice(2)) {
+export async function main(
+  args = process.argv.slice(2),
+  clientTest?: { extra: 'notes:read' | 'notes:all' | null; ready: (token: string) => void }
+) {
   const options = devOptions(args);
   /** Addresses that asked to be added to the made-up Weekly Thing list. */
   const added = new Set<string>();
@@ -472,11 +475,12 @@ export async function main(args = process.argv.slice(2)) {
   // sandbox for anyone building a client. It lives only in this process.
   const sandbox = await new Tokens({ store, origin, now: stamp() }).make('u1', {
     name: 'Dev sandbox',
-    scopes: ['notes:write', 'media:write', 'upcoming', 'activity'],
+    scopes: ['notes:write', 'media:write', 'upcoming', 'activity', ...(clientTest?.extra ? [clientTest.extra] : [])],
     expiry: 'never'
   });
   console.log(`Release Notes locally: ${origin}/ (fictional in-memory data)`);
-  console.log(`API token for the fictional account: ${String(sandbox.token)} (try ${origin}/v1/me)`);
+  if (clientTest) clientTest.ready(String(sandbox.token));
+  else console.log(`API token for the fictional account: ${String(sandbox.token)} (try ${origin}/v1/me)`);
   return listen(app, `127.0.0.1:${port}`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -896,7 +896,7 @@ Resources:
 
   SenderSchedule:
     Type: AWS::Events::Rule
-    DependsOn: SenderAliasSchedulePermission
+    DependsOn: [SenderAliasSchedulePermission, CleanupSchedulePermission]
     Properties:
       Description: Run the Release Notes sender every 15 minutes
       ScheduleExpression: cron(0/15 * * * ? *)
@@ -904,6 +904,9 @@ Resources:
       Targets:
         - Id: sender
           Arn: !Ref SenderAlias
+        - Id: cleanup
+          Arn: !Ref CaptureAlias
+          Input: '{"drainCleanup":true}'
 
   WebBucket:
     Type: AWS::S3::Bucket
@@ -1559,6 +1562,12 @@ Resources:
                 Condition:
                   ForAllValues:StringLike:
                     dynamodb:LeadingKeys: ["USER#*", "OAUTHACCESS#*", "OAUTHFAMILY#*", "MCPMETA#*"]
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:Query, dynamodb:DeleteItem]
+                Resource: !GetAtt Table.Arn
+                Condition:
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys: [CLEANUP]
               # Upcoming writes read the owner's saved dates first.
               - Effect: Allow
                 Action: [dynamodb:Query]
@@ -2192,6 +2201,14 @@ Resources:
       Principal: ses.amazonaws.com
       SourceAccount: !Ref AWS::AccountId
       SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${AWS::StackName}:receipt-rule/replies"
+
+  CleanupSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CaptureAlias
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !Ref SenderScheduleArn
 
   SenderAliasSchedulePermission:
     Type: AWS::Lambda::Permission

@@ -25,7 +25,8 @@ import { placeLabel, writtenAt, type NoteRecord, type PlaceRecord } from '../../
 import { isRich, RICH } from '../../packages/domain/rich.ts';
 import { TAG_REFUSALS, spelling, split, storedTags, tagTotals } from '../../packages/domain/tags.ts';
 import { codePointLength, pythonTrim, wellFormed } from '../../packages/domain/unicode.ts';
-import { computeStreak, pauseDays } from '../../packages/domain/streak.ts';
+import { currentRun, pinPage, type ArchiveStore } from './archive-reads.ts';
+import { pauseDays } from '../../packages/domain/streak.ts';
 import { remindersFor, UPCOMING_MAX, upcomingViews } from '../../packages/domain/upcoming.ts';
 import { collectedOn, evaluateBadges } from '../../packages/domain/badges.ts';
 import { computeVersion, lifeCount, releaseAge, sameDayBefore } from '../../packages/domain/version.ts';
@@ -34,7 +35,6 @@ import { namedPlaceView, stayTags, stayView, tagLists } from '../../packages/dom
 import { badgeFacts } from '../../packages/backend/badges.ts';
 import { everyStay, stayPage, staysAt, type CheckInReads } from '../../packages/backend/check-ins.ts';
 import { segments, type Link } from '../../packages/backend/links.ts';
-import { pins } from '../../packages/backend/maps.ts';
 import { others } from '../../packages/backend/media.ts';
 import type { OAuthRow } from '../../packages/backend/oauth.ts';
 import { search, type City } from '../../packages/backend/places.ts';
@@ -67,7 +67,7 @@ import {
 } from './reader.ts';
 import type { McpOptions } from './app.ts';
 
-export const API_VERSION = '1.22.2';
+export const API_VERSION = '1.23.0';
 /** What each version changed, newest first, served as the OpenAPI file's
  * `x-changes`: `/v1` only ever gains things, and a deprecation is announced
  * here with its date. The exceptions are 1.8.0, which withdrew 1.6.0's
@@ -76,6 +76,12 @@ export const API_VERSION = '1.22.2';
  * 2026-11-08, product call 9 of the security audit). A new version starts
  * with its entry. */
 export const API_CHANGES: readonly { version: string; date: string; summary: string }[] = [
+  {
+    version: '1.23.0',
+    date: '2026-12-12',
+    summary:
+      'GET /v1/map/pins?totals=false skips the archive count. POST /v1/notes?durable=true with an Idempotency-Key keeps the original note reference until account deletion. Other receipts still last seven days. Concurrent identical edits and deletes replay the successful response.'
+  },
   {
     version: '1.22.2',
     date: '2026-11-09',
@@ -567,7 +573,7 @@ const MESSAGES: Record<string, string> = {
   unavailable: 'Try again shortly with the same Idempotency-Key.'
 };
 
-type V1Store = ReaderStore & TagRowStore & CheckInReads;
+type V1Store = ArchiveStore & ReaderStore & TagRowStore & CheckInReads;
 type Headers = Record<string, string>;
 
 /** Text when the Accept header prefers text/plain to JSON. Each takes the q
@@ -1051,7 +1057,17 @@ export async function handleV1(request: Request, options: McpOptions): Promise<R
             field: 'Idempotency-Key'
           }
         );
+      const durable = route.name === 'notes.create' ? new URL(request.url).searchParams.get('durable') : null;
+      if (durable !== null && durable !== 'false' && (durable !== 'true' || !key?.trim()))
+        return refuse(
+          'invalid_request',
+          asText,
+          headers,
+          'Use durable=true with an Idempotency-Key, or omit durable.',
+          { field: 'durable' }
+        );
       const captured = await options.capture({
+        ...(durable === 'true' ? { durable: true } : {}),
         api: route.name,
         token: String(request.headers.get('authorization')).slice(7).trim(),
         arguments: args,
@@ -1152,9 +1168,8 @@ export async function handleV1(request: Request, options: McpOptions): Promise<R
       };
     const read = async (): Promise<Read> => {
       if (route.name === 'me') {
-        const [days, pauses] = await Promise.all([store.noteDays(uid), store.pauses(uid, true)]),
-          have = new Set(days),
-          streak = computeStreak(have, have.has(today) ? addDays(today, 1) : today, pauseDays(pauses, today)),
+        const pauses = await store.pauses(uid, true),
+          streak = await currentRun(store, uid, today, pauseDays(pauses, today)),
           paused = String(profile.pause_through ?? '') >= today && profile.pause_from ? profile.pause_through : null;
         return {
           status: 200,
@@ -1164,7 +1179,7 @@ export async function handleV1(request: Request, options: McpOptions): Promise<R
             version,
             tz,
             send_time: profile.send_time ?? '06:00',
-            wrote_today: have.has(today),
+            wrote_today: streak.wrote,
             streak: streak.current,
             paused_until: paused,
             status: profile.status ?? 'active',
@@ -1478,32 +1493,25 @@ export async function handleV1(request: Request, options: McpOptions): Promise<R
         // Each says when it was written (1.19.0): ids are random, so a day's
         // pins come in no order of their own, and a client drawing the notes
         // in turn needs the time.
-        const notes = (await store.allNotes(uid, true)) as NoteRecord[],
-          written = new Map(notes.map((n) => [String(n.sk), writtenAt(n) || null])),
-          all = pins(
-            notes.filter((n) => finds(n, sought)),
-            birthday
-          )
-            .map((pin) => ({
-              pin: { ...pin, written_at: written.get(`NOTE#${pin.date}#${pin.id}`) ?? null },
-              at: [pin.date, pin.id]
-            }))
-            .sort(oldestFirst)
-            .filter((n) => !after || later(n.at, after)),
-          shown: (typeof all)[number]['pin'][] = [];
-        let bytes = 0;
-        for (const { pin } of all) {
-          const cost = Buffer.byteLength(JSON.stringify(pin));
-          if (shown.length && bytes + cost > NOTES_PAGE_BYTES) break;
-          shown.push(pin);
-          bytes += cost;
-        }
+        const totals = q.get('totals') ?? 'true';
+        if (!['true', 'false'].includes(totals))
+          return { code: 'invalid_request', message: 'totals is true or false.', extra: { field: 'totals' } };
+        const { count, shown, more } = await pinPage(
+          store,
+          uid,
+          birthday,
+          after,
+          totals === 'true',
+          (n) => finds(n, sought),
+          NOTES_PAGE_BYTES
+        );
+        const last = shown.at(-1);
         return {
           status: 200,
           body: {
-            notes: notes.length,
+            ...(totals === 'true' ? { notes: count } : {}),
             pins: shown,
-            next: all.length > shown.length ? cursorFor(all[shown.length - 1]!.at) : null
+            next: more && last ? cursorFor([last.date, last.id]) : null
           },
           line: shown.map((p) => `${p.date} ${p.place}`).join('\n') || 'No places yet.'
         };

@@ -485,7 +485,8 @@ export async function main(
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
-    await main();
+    const server = await main();
+    server?.once('listening', () => process.send?.('ready'));
   } catch {
     console.error('Local dev server failed');
     process.exitCode = 1;

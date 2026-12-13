@@ -26,7 +26,7 @@ jobs:
           - client: ios
             os: macos-26
             repository: jthingelstad/changelog-ios
-            revision: f1a24d2c6b38448506ea9af9731ce5856ee120db
+            revision: b20e7fea82435b72d982952f9a2f1e602910922b
           - client: android
             os: ubuntu-latest
             repository: QuinnChrest/changelog-for-release-notes-android

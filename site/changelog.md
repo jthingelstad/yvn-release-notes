@@ -5,6 +5,11 @@ description: Everything Release Notes has learned to do, one release at a time.
 
 Release Notes numbers itself the way it numbers you. It shipped on October 7, 2026, so that day is 0.0.0. Newest first. Changelog, the iPhone app, keeps [its own](/guide/changelog/).
 
+## 0.0.66 · December 12
+
+- When you delete a note, it disappears from your journal even if one of its files takes longer to remove. Release Notes keeps trying to remove the file for you.
+- An app that saves notes offline can ask Release Notes to remember each delivery for as long as you keep your account. If the app tries again weeks later, you still get just one copy.
+
 ## 0.0.60 · December 6
 
 - Replying to the morning email from a mail app that sends its pictures back, as Proton Mail does, no longer adds Yesterday's photos to today's notes. Only the files you attach are kept.

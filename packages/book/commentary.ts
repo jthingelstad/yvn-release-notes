@@ -13,7 +13,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { plainText, type BookData } from './data.ts';
 import { longDate } from '../backend/export.ts';
 
-export const MODEL = 'claude-opus-5-5',
+export const MODEL = 'claude-opus-5-6',
   EFFORT = 'high',
   MAX_TOKENS = 32000,
   /** The call is given up this long after it starts, leaving time to set the

@@ -76,7 +76,7 @@ test('the model is sent the book’s printed words as data, and asked for its sh
   const { store } = await subscriber(),
     data = (await plan(store)).data,
     body = commentary.request(data);
-  assert.equal(body.model, 'claude-opus-5-5');
+  assert.equal(body.model, 'claude-opus-5-6');
   assert.equal(body.max_tokens, 32000);
   assert.deepEqual(body.thinking, { type: 'adaptive' });
   assert.deepEqual(body.output_config, {
@@ -201,7 +201,7 @@ test('the call streams through the SDK, and a failure leaves only its status', a
             id: 'msg_1',
             type: 'message',
             role: 'assistant',
-            model: 'claude-opus-5-5',
+            model: 'claude-opus-5-6',
             content: [],
             stop_reason: null,
             stop_sequence: null,
@@ -241,7 +241,7 @@ test('the call streams through the SDK, and a failure leaves only its status', a
     got = await client(commentary.request(data));
   assert.deepEqual(got, answer(good));
   assert.equal(seen[0]!.stream, true);
-  assert.equal(seen[0]!.model, 'claude-opus-5-5');
+  assert.equal(seen[0]!.model, 'claude-opus-5-6');
   // An API error says its status and nothing the server said.
   const failing = commentary.opusWith('sk-ant-synthetic', 60, async () =>
     Response.json(

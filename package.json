@@ -46,7 +46,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "heic-decode": "2.1.0",
-    "hono": "4.13.22",
+    "hono": "4.13.28",
     "htmlparser2": "12.0.0",
     "ipaddr.js": "2.5.0",
     "lucide-react": "1.80.0",

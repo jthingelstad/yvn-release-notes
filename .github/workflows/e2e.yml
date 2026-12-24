@@ -1,7 +1,8 @@
 name: e2e
 
 # The browser tests for sign-up (e2e/). They run by themselves on a pull
-# request that changes web/ or e2e/, on any pull request labelled `e2e`
+# request that changes web/, e2e/ or the packages (package.json and its
+# lockfile, so a dependency update is tried in a browser), on any pull request labelled `e2e`
 # (again on each push), and from the Actions tab (workflow_dispatch). Not a
 # required check and not part of `validate`, so a change merges and deploys
 # without waiting for them. A path filter on the trigger would also drop the
@@ -30,7 +31,7 @@ jobs:
     outputs:
       web: ${{ steps.files.outputs.web }}
     steps:
-      - name: does the pull request change web/ or e2e/
+      - name: does the pull request change web/, e2e/ or the packages
         id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,7 +39,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
-          if printf '%s\n' "$files" | grep -qE '^(web|e2e)/'; then web=true; else web=false; fi
+          if printf '%s\n' "$files" | grep -qE '^(web|e2e)/|^package(-lock)?\.json$'; then web=true; else web=false; fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
 
   e2e:

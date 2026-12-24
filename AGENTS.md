@@ -856,7 +856,8 @@ Where things are (each module's design comment has its contract):
   format or email and needs its own reason.
 - **Browser tests are optional** (Jamie, 2026-10-08: quick deploys for most
   changes, the browser run when wanted). On GitHub the `e2e` workflow runs
-  by itself on a PR that changes `web/` or `e2e/`, on any PR labelled `e2e`,
+  by itself on a PR that changes `web/`, `e2e/` or the packages
+  (`package.json`, `package-lock.json`), on any PR labelled `e2e`,
   and from the Actions tab (2026-10-20). It is not a required check and the
   deploy does not wait for it: a red e2e run does not stop a merge, so read
   it before merging a change a page shows. The expected number comes from

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { SessionService, reject } from '../../packages/backend/sessions.ts';
+import { ApiError, SessionService, reject } from '../../packages/backend/sessions.ts';
 import { chosenPlace, notePlace } from '../../packages/backend/accounts.ts';
 import { attachUploads, startUpload } from '../../packages/backend/uploads.ts';
-import { mediaLinks, noteView, dayView } from '../../packages/backend/views.ts';
+import { mediaLinks, noteView, dayView, wordsRevision } from '../../packages/backend/views.ts';
 import type { Item } from '../../packages/backend/store-types.ts';
 import { collect, type Link } from '../../packages/backend/links.ts';
 import { unlockedBy } from '../../packages/backend/badges.ts';
@@ -46,6 +46,32 @@ async function keepWeather(service: SessionService, uid: string, p: Item, day: s
     service.log({ event: 'weather-error', user: uid, date: day });
   }
 }
+/** After a write whose answer may have been lost: the note, when it is there
+ * with these files. Otherwise the files are removed, unless the note can't be
+ * read or lists them, since an orphan file beats a note without its file. */
+async function landed(
+  service: SessionService,
+  uid: string,
+  day: string,
+  id: string,
+  files: Item[]
+): Promise<Item | null> {
+  const { store, objects } = service.context;
+  let note: Item | null;
+  try {
+    note = await store.note(uid, day, id, true);
+  } catch {
+    return null;
+  }
+  const listed = new Set(((note?.media as Item[] | undefined) ?? []).map((m) => m.key)),
+    orphans = files.filter((f) => !listed.has(f.key));
+  for (const file of orphans) await objects.remove(String(file.key));
+  return note && !orphans.length ? note : null;
+}
+/** Whether a note already saved is the one being sent again. */
+const sameNote = (note: Item, text: string, tags: Item, files: number): boolean =>
+  wordsRevision(note) === wordsRevision({ text, ...tags }) &&
+  ((note.media as Item[] | undefined) ?? []).length === files;
 export async function noteRoutes(service: SessionService, pattern: string, args: string[]): Promise<Response | null> {
   if (pattern !== '/api/uploads' && !pattern.startsWith('/api/days/{date}/')) return null;
   if (pattern === '/api/uploads') return json(await startUpload(service, await body(service.request)));
@@ -77,16 +103,25 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
     );
   }
   if (pattern === '/api/days/{date}/notes') {
-    // A count, on the plain table: the note's own write proves the session.
-    if ((await service.rawStore.count(`webnotes:${uid}`, Math.floor(ctx.now / 86400), 86400)) > WEB_NOTES_A_DAY)
-      reject(429, 'note-limit');
     const b = await body(service.request),
       text = textFrom(b, Boolean(b.uploads)),
       // Checked before any file is claimed.
       given = tagsFrom(b),
       place = b.place != null ? notePlace(b.place) : null,
-      files = b.uploads ? await attachUploads(service, uid, b.uploads) : [],
-      noteId = 'w-' + randomUUID().replace(/-/g, '').slice(0, 20),
+      // The text's hashtags follow the tags field (docs/TAGS.md).
+      tags = tagFields(noteTags(text, given)) as Item,
+      // The page names its draft, so Save pressed again after an answer was
+      // lost finds the note already kept instead of writing it twice.
+      draft = typeof b.draft === 'string' && /^[0-9a-f]{20}$/.test(b.draft) ? 'w-' + b.draft : null,
+      kept = draft ? await store.note(uid, day, draft, true) : null;
+    if (kept && sameNote(kept, text, tags, Array.isArray(b.uploads) ? b.uploads.length : 0))
+      return json(await noteView(kept, String(p.tz), Boolean(p.transcribe), links), 201);
+    // A count, on the plain table: the note's own write proves the session.
+    // Only a note that can be saved counts.
+    if ((await service.rawStore.count(`webnotes:${uid}`, Math.floor(ctx.now / 86400), 86400)) > WEB_NOTES_A_DAY)
+      reject(429, 'note-limit');
+    const files = b.uploads ? await attachUploads(service, uid, b.uploads) : [],
+      noteId = draft && !kept ? draft : 'w-' + randomUUID().replace(/-/g, '').slice(0, 20),
       item: Item = {
         version: computeVersion(String(p.birthday), day).toString(),
         text,
@@ -97,18 +132,21 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
         // the form asks for it, and anything else is plain.
         ...(b.markup === RICH ? { markup: RICH } : {})
       },
-      named = await collect(text, { fetch: ctx.fetchTitle, rich: b.markup === RICH }),
-      // The tags field, then the text's hashtags (docs/TAGS.md).
-      tagged = noteTags(text, given);
+      named = await collect(text, { fetch: ctx.fetchTitle, rich: b.markup === RICH });
     if (named.length) item.links = named;
-    Object.assign(item, tagFields(tagged));
+    Object.assign(item, tags);
     if (files.length) item.media = files.map((f, i) => ({ n: i + 1, ...f }));
     if (place) item.place = place;
     try {
-      await store.putNote(uid, day, noteId, item);
+      if (!(await store.putNote(uid, day, noteId, item))) {
+        // The same draft, sent twice at once: the other one is the note.
+        for (const file of files) await ctx.objects.remove(String(file.key));
+        const first = await store.note(uid, day, noteId, true);
+        if (!first || !sameNote(first, text, tags, files.length)) reject(409, 'busy');
+        return json(await noteView(first, String(p.tz), Boolean(p.transcribe), links), 201);
+      }
     } catch (error) {
-      for (const file of files) await ctx.objects.remove(String(file.key));
-      throw error;
+      if (error instanceof ApiError || !(await landed(service, uid, day, noteId, files))) throw error;
     }
     await keepWeather(service, uid, p, day);
     const saved = { sk: `NOTE#${day}#${noteId}`, ...item },
@@ -212,13 +250,19 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
       }
       reject(409, 'busy');
     } catch (error) {
-      for (const file of files) await ctx.objects.remove(String(file.key));
-      throw error;
+      const note = await landed(service, uid, day, id!, files);
+      if (!note) throw error;
+      return json(await noteView(note, String(p.tz), Boolean(p.transcribe), links));
     }
   }
   if (method === 'PUT') {
     const b = await body(service.request),
-      text = textFrom(b, Boolean((old.media as Item[] | undefined)?.length)),
+      // An edit opened on words that have changed since says so, with the
+      // mark of what is there now, so saving again is the owner's choice.
+      stale = (now: Item): never => reject(409, 'note-changed', { revision: wordsRevision(now) }),
+      sent = typeof b.revision === 'string';
+    if (sent && b.revision !== wordsRevision(old)) stale(old);
+    const text = textFrom(b, Boolean((old.media as Item[] | undefined)?.length)),
       // An edit keeps the note's markup, plain or rich, as it was written.
       named = await collect(text, { keep: old.links as Link[] | undefined, fetch: ctx.fetchTitle, rich: isRich(old) }),
       item = await store.updateNote(
@@ -229,9 +273,14 @@ export async function noteRoutes(service: SessionService, pattern: string, args:
         iso(ctx.now),
         named.map((l) => ({ ...l })),
         // Without a tags field the note keeps the tags its words didn't give it.
-        noteTags(text, tagsFrom(b), old)
+        noteTags(text, tagsFrom(b), old),
+        sent ? old : null
       );
-    if (!item) reject(404, 'note');
+    if (!item) {
+      const now = sent ? await store.note(uid, day, id!, true) : null;
+      if (now) stale(now);
+      reject(404, 'note');
+    }
     await record([
       { kind: 'note.edited', id: again(id!), fields: { via: 'web', day, note: id! } },
       ...badgeEvents(await earned(service, uid, p, item, old), 'web', day, id!)

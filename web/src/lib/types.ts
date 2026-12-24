@@ -31,6 +31,8 @@ export interface Note {
   token?: string;
   on_behalf_of?: string;
   text: string;
+  // What an edit of it replaces, sent back with the edit.
+  revision?: string;
   parts?: Part[];
   // 'rich' when it was written with rich text (docs/RICH-TEXT.md): `parts`
   // then hold its marks as typed. Absent, the text is plain.

@@ -86,6 +86,8 @@ export const SAY: Record<string, Line> = {
   'last-file': 'A note with no words keeps its last file. Delete the note instead.',
   'upload-limit': 'That’s more files than one day takes. Try again tomorrow.',
   'note-limit': `That’s ${WEB_NOTES_A_DAY} notes written here today, the most one day takes. Try again tomorrow.`,
+  'note-changed':
+    'This note changed somewhere else while you were editing it. Save again to put your words in its place, or copy them and choose Cancel to see the change.',
   busy: 'That note just changed. Reload the page and try again.',
   microphone:
     'Release Notes can’t use the microphone. Allow it for this site in your browser’s settings, then try again.',

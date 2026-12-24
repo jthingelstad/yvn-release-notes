@@ -1,5 +1,6 @@
 /** Owner-facing wire DTOs, shared by the HTTP readers. No stored object key
  * is returned: media links are signed only after checking the subscriber prefix. */
+import { createHash } from 'node:crypto';
 import type { Item } from './store-types.ts';
 import type { Objects } from './services.ts';
 import { segments, type Link } from './links.ts';
@@ -49,6 +50,14 @@ export const stillWriting = (m: Item): boolean =>
   !Object.hasOwn(m, 'transcript') &&
   Number(m.size ?? 0) <= MAX_UPLOAD &&
   String(m.key ?? '').startsWith('media/');
+/** What an edit on the web replaces, the note's words and tags, as one opaque
+ * mark. The page sends back the one it opened, so an edit made from an old
+ * copy is told, and a file added or taken off meanwhile doesn't count. */
+export const wordsRevision = (item: Item): string =>
+  createHash('sha256')
+    .update(JSON.stringify([String(item.text ?? ''), item.tags ?? [], item.tag_names ?? []]))
+    .digest('hex')
+    .slice(0, 24);
 export type MediaLink = (key: unknown, type: string) => Promise<string | null>;
 export function mediaLinks(objects: Objects, uid: string): MediaLink {
   return async (key, type) =>
@@ -64,6 +73,7 @@ export async function noteView(item: Item, tz: string, writingOut = false, link?
       id: String(item.sk).split('#').slice(2).join('#'),
       source: item.source ?? 'email',
       text: item.text ?? '',
+      revision: wordsRevision(item),
       at,
       tz: zone,
       author: item.author ?? 'user',

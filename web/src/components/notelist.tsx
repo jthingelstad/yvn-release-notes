@@ -46,7 +46,8 @@ export function NoteList({ day, notes, tz, version }: ListProps) {
 
 type Mode =
   | { is: 'view' }
-  | { is: 'edit'; draft?: string; field?: Tag[]; problem?: Problem }
+  // `over` is the note's revision as the edit opened: what it replaces.
+  | { is: 'edit'; over?: string; draft?: string; field?: Tag[]; problem?: Problem }
   | { is: 'where' }
   | { is: 'saving'; text: string; field: Tag[] }
   | { is: 'ask'; line?: Line }
@@ -91,10 +92,17 @@ function NoteItem({ day, n, tz, version }: { day: string; n: Note; tz: string; v
   // with them in it.
   // The field's tags go up whole, so one taken off there leaves the note;
   // the #words in the text are its tags as well, whatever is sent.
-  const save = async (text: string, field: Tag[]) => {
+  // Words changed elsewhere meanwhile are never replaced unasked: the API
+  // answers with their revision, and saving again replaces those.
+  const save = async (text: string, field: Tag[], over?: string) => {
     setMode({ is: 'saving', text, field });
-    const r = await api('PUT', path, { text, tags: field.map((t) => t.name) });
-    if (!r.ok) return setMode({ is: 'edit', draft: text, field, problem: { ...r.data, draft: 'copy' } });
+    const r = await api('PUT', path, { text, tags: field.map((t) => t.name), revision: over });
+    if (!r.ok) {
+      const now = r.data.error === 'note-changed' ? String(r.data.revision) : over;
+      setMode({ is: 'edit', over: now, draft: text, field, problem: { ...r.data, draft: 'copy' } });
+      if (now !== over) await refresh();
+      return;
+    }
     await refresh();
     setMode({ is: 'view' });
   };
@@ -131,7 +139,7 @@ function NoteItem({ day, n, tz, version }: { day: string; n: Note; tz: string; v
           draft={mode.draft}
           field={mode.field}
           problem={mode.problem}
-          onSave={save}
+          onSave={(text, field) => save(text, field, mode.over)}
           onCancel={() => setMode({ is: 'view' })}
         />
       ) : (
@@ -158,7 +166,7 @@ function NoteItem({ day, n, tz, version }: { day: string; n: Note; tz: string; v
               type="button"
               aria-label="Edit"
               title="Edit"
-              onClick={() => setMode({ is: 'edit' })}
+              onClick={() => setMode({ is: 'edit', over: n.revision })}
             >
               <Icon name="edit" />
             </button>

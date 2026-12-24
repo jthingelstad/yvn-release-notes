@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { InMemoryDocumentClient } from '../../packages/testing/store.ts';
 import { bareReserved, RESERVED } from '../../packages/testing/dynamo-reserved.ts';
+import { DynamoDBServiceException } from '@aws-sdk/client-dynamodb';
 import { errorFields } from '../../packages/backend/services.ts';
 
 test('the reserved list is the whole published list, and names are checked without case', () => {
@@ -127,15 +128,26 @@ test('no expression in the source names a reserved word bare', () => {
 });
 
 test('error fields name the failure without its content', () => {
-  const validation = Object.assign(
-    new Error('Invalid ConditionExpression: Attribute name is a reserved keyword; reserved keyword: owner'),
-    { name: 'ValidationException', $metadata: { httpStatusCode: 400 } }
-  );
+  const validation = new DynamoDBServiceException({
+    name: 'ValidationException',
+    message: 'Invalid ConditionExpression: Attribute name is a reserved keyword; reserved keyword: owner',
+    $fault: 'client',
+    $metadata: { httpStatusCode: 400 }
+  });
   assert.deepEqual(errorFields(validation), {
     error: 'ValidationException',
     error_status: 400,
     error_message: validation.message
   });
+  // Another service's refusal can quote what it was given: a position, here.
+  const elsewhere = Object.assign(
+    new Error("Value '[-93.26, 44.97]' at 'queryPosition' failed to satisfy constraint"),
+    {
+      name: 'ValidationException',
+      $metadata: { httpStatusCode: 400 }
+    }
+  );
+  assert.deepEqual(errorFields(elsewhere), { error: 'ValidationException', error_status: 400 });
   const cancelled = Object.assign(new Error('private detail'), {
     name: 'TransactionCanceledException',
     $metadata: { httpStatusCode: 400 },

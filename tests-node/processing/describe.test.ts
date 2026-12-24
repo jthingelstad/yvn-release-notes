@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DynamoDBServiceException } from '@aws-sdk/client-dynamodb';
 import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import * as d from '../../packages/backend/describe.ts';
 import * as worker from '../../workers/describe.ts';
@@ -621,7 +622,12 @@ test('a failed batch logs what failed, by class and AWS validation message, neve
   const message = 'Invalid ConditionExpression: Attribute name is a reserved keyword; reserved keyword: owner';
   s.store.memory.beforeSend = (command) => {
     if (command instanceof TransactWriteCommand)
-      throw Object.assign(new Error(message), { name: 'ValidationException', $metadata: { httpStatusCode: 400 } });
+      throw new DynamoDBServiceException({
+        name: 'ValidationException',
+        message,
+        $fault: 'client',
+        $metadata: { httpStatusCode: 400 }
+      });
   };
   await assert.rejects(() => worker.runEvent({ Records: [stream(s.note)] }, {}, s.services), {
     message: 'Description worker failed'

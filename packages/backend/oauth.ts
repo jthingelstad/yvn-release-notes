@@ -248,6 +248,17 @@ export class OAuthService {
     };
   }
   async exchange(body: Record<string, string>): Promise<OAuthRow> {
+    // A refused commit says only that some row changed since it was read:
+    // the owner may have changed what the connection may do in the same
+    // second, or the table met another write. Read it all again, so a
+    // connection ends only when its token really came back used.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const answer = await this.exchanged(body, attempt > 0);
+      if (answer) return answer;
+    }
+    return fail('temporarily_unavailable', 503);
+  }
+  private async exchanged(body: Record<string, string>, raced: boolean): Promise<OAuthRow | undefined> {
     const { store, now } = this.context;
     if (body.resource === this.appResource) return this.signedIn(body);
     if (body.resource !== this.resource) fail('invalid_target');
@@ -266,7 +277,9 @@ export class OAuthService {
     // the connection it made ends (RFC 6749, 4.1.2 and 10.4; a code since
     // 2026-11-08, SIGNIN-5, as an app's code already did).
     if (item.used) {
-      await this.revoke(String(item.family), String(item.user_id), 'token-reuse');
+      // A code sent twice at once is a client's own double, as before.
+      if (!raced || kind === 'refresh_token')
+        await this.revoke(String(item.family), String(item.user_id), 'token-reuse');
       fail('invalid_grant');
     }
     const family = await this.familyFor(item);
@@ -287,11 +300,7 @@ export class OAuthService {
       [updated, Number(family.revision)],
       [index, previous ? Number(previous.revision) : null]
     );
-    if (!(await store.mcpCommit(changes, String(item.user_id)))) {
-      if (kind === 'refresh_token') await this.revoke(String(item.family), String(item.user_id), 'token-reuse');
-      fail('invalid_grant');
-    }
-    return answer;
+    if (await store.mcpCommit(changes, String(item.user_id))) return answer;
   }
   /** Caller supplies an email-session-proved owner, never a bearer principal. */
   async authorize(uid: string, body: OAuthRow): Promise<OAuthRow> {

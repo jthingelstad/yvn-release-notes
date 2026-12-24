@@ -1663,7 +1663,9 @@ export async function writeApi(
     throw new ApiRefusal('busy', 'Try again shortly with the same Idempotency-Key.');
   } catch (error) {
     // A winner can also commit between the receipt lookup and validation.
-    if (error instanceof ApiRefusal && ['not_found', 'revision_mismatch', 'busy'].includes(error.code)) {
+    // Its files are gone from the pending prefix then, and it may have been
+    // the day's last note, so any refusal looks for its receipt first.
+    if (error instanceof ApiRefusal && !['idempotency_mismatch', 'token_revoked'].includes(error.code)) {
       const prior = await replay();
       if (prior) return prior;
     }

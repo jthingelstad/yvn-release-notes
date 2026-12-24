@@ -67,7 +67,7 @@ import {
 } from './reader.ts';
 import type { McpOptions } from './app.ts';
 
-export const API_VERSION = '1.23.0';
+export const API_VERSION = '1.23.1';
 /** What each version changed, newest first, served as the OpenAPI file's
  * `x-changes`: `/v1` only ever gains things, and a deprecation is announced
  * here with its date. The exceptions are 1.8.0, which withdrew 1.6.0's
@@ -76,6 +76,12 @@ export const API_VERSION = '1.23.0';
  * 2026-11-08, product call 9 of the security audit). A new version starts
  * with its entry. */
 export const API_CHANGES: readonly { version: string; date: string; summary: string }[] = [
+  {
+    version: '1.23.1',
+    date: '2026-12-24',
+    summary:
+      "A write sent again with the same Idempotency-Key while the first is still running replays the first's answer when its files were already taken or it used the day's last place. Before, the second could get `invalid_request` on `uploads` or `rate_limited` though the note was saved. Signing in: POST /oauth/token no longer ends an assistant's connection when its refresh meets another change to the connection; it tries again, and answers temporarily_unavailable (503) if it can't. No request changed."
+  },
   {
     version: '1.23.0',
     date: '2026-12-12',

@@ -239,14 +239,17 @@ export const closedBody = (c: Closed) => {
   const giving = closedGiving(c);
   return `${releaseName(c.age)} is closed${c.notes ? `: ${closedLine(c)}` : '.'}\n${giving ? `${giving}\n` : ''}See ${releaseName(c.age)}: ${releaseLink(c.age)}\n\n`;
 };
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー、。！？]$/u;
 export function pastText(text: string, limit = PAST_MAX): [string, boolean] {
   if (codePointLength(text) <= limit) return [text, false];
   const prefix = codePointSlice(text, 0, limit),
     match = /\s+\S*\s*$/.exec(prefix);
+  // Japanese and Chinese put no spaces between words: cut at the limit.
+  if (UNSPACED.test(prefix)) return [prefix, true];
   return [match ? pythonRstrip(prefix.slice(0, match.index)) : '', true];
 }
-const sentenceEnd = /[.!?…]["'”’)\]]*(?=\s)|\n\s*\n/g,
-  endsSentence = /[.!?…]["'”’)\]]*$/;
+const sentenceEnd = /[.!?…]["'”’)\]]*(?=\s)|[。！？][”’）」』]*|\n\s*\n/g,
+  endsSentence = /[.!?…。！？]["'”’)\]）」』]*$/;
 export function sentenceText(text: string, limit = YESTERDAY_MAX): [string, boolean] {
   if (codePointLength(text) <= limit) return [text, false];
   const prefix = codePointSlice(text, 0, limit + 1),

@@ -203,7 +203,10 @@ function html(html: string): { out: string; anchors: Record<string, string> } {
           ['divRplyFwdMsg', 'appendonsend'].includes(attrs.id ?? '');
         stack.push([tag, skip]);
         if (skip) skipped++;
-        else if (!skipped && blocks.has(tag)) out.push('\n');
+        // Outlook's reply header: the email it quotes can follow the div
+        // rather than sit in it, so nothing after this is read.
+        if (attrs.id === 'divRplyFwdMsg') skipped++;
+        else if (!skip && !skipped && blocks.has(tag)) out.push('\n');
       },
       onclosetag(tag) {
         if (tag === 'a' && open.length && !skipped) {
@@ -252,7 +255,11 @@ export function bodyText(part: MimePart): string {
   function text(p: MimePart): string {
     if (p.parts.length) {
       if (p.type === 'multipart/alternative')
-        return text(p.parts.find((s) => s.type === 'text/plain' && s.disposition !== 'attachment') ?? p.parts.at(-1)!);
+        // The plain part, unless it is blank and only the HTML has the words.
+        return text(
+          p.parts.find((s) => s.type === 'text/plain' && s.disposition !== 'attachment' && pythonTrim(s.text)) ??
+            p.parts.at(-1)!
+        );
       return p.parts
         .map(text)
         .filter((t) => pythonTrim(t))
@@ -264,7 +271,19 @@ export function bodyText(part: MimePart): string {
   }
   return pythonTrim(text(part));
 }
+/** A reply's own words: what stands above the email it quotes, or, when that
+ * is nothing, what was typed below the quote's last line. */
 export function stripReply(text: string): string {
+  return ownWords(text) || ownWords(belowQuote(text));
+}
+/** What follows a blank line after the last > line. A line right after one
+ * may be the quote's own, wrapped by the mail app. */
+function belowQuote(text: string): string {
+  const lines = text.replace(/\r\n|\r/g, '\n').split('\n'),
+    last = lines.findLastIndex((l) => pythonTrim(l).startsWith('>'));
+  return last >= 0 && !pythonTrim(lines[last + 1] ?? '') ? lines.slice(last + 1).join('\n') : '';
+}
+function ownWords(text: string): string {
   let lines = text.replace(/\r\n|\r/g, '\n').split('\n'),
     cut = lines.length;
   for (const [i, line] of lines.entries()) {

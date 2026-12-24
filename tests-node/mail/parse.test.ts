@@ -58,3 +58,39 @@ test("ourPhoto knows the daily email's inline photos by file name or Content-ID"
   assert.equal(p.ourPhoto({ filename: 'my.photo.jpg', cid: 'ii_abc123' }), false);
   assert.equal(p.ourPhoto({ filename: `x${uuid}.photo.jpg`, cid: '' }), false);
 });
+
+const MAIL = 'From: Ada <ada@example.com>\r\nMIME-Version: 1.0\r\n';
+const plainMail = (words: string) => MAIL + 'Content-Type: text/plain; charset=utf-8\r\n\r\n' + words;
+const alternative = (plain: string, html: string) =>
+  MAIL +
+  'Content-Type: multipart/alternative; boundary=b\r\n\r\n' +
+  `--b\r\nContent-Type: text/plain\r\n\r\n${plain}\r\n--b\r\nContent-Type: text/html\r\n\r\n${html}\r\n--b--\r\n`;
+const words = async (raw: string) => p.noteText(await p.parseMessage(Buffer.from(raw)));
+const ATTRIBUTION = 'On Thu, Dec 24, 2026 at 6:00 AM Release Notes <n-x@in.example.com> wrote:\r\n';
+
+test('words typed below the quote are the note when nothing stands above it', async () => {
+  const quote = ATTRIBUTION + '> You are 5.2.113 today.\r\n> Reply any time today\r\n';
+  assert.equal(
+    await words(plainMail(quote + '\r\nWe walked to the lake.\r\n\r\nSent from my iPhone')),
+    'We walked to the lake.'
+  );
+  // Words above still win, and a quoted line the mail app wrapped is no note.
+  assert.equal(await words(plainMail('Above.\r\n\r\n' + quote + '\r\nBelow.')), 'Above.');
+  assert.equal(await words(plainMail(quote + 'wrapped end of the line\r\n')), '');
+  assert.equal(await words(plainMail(quote)), '');
+  assert.equal(await words(plainMail(quote + '\r\nSent from my iPhone')), '');
+});
+test('a blank plain part gives way to the HTML that has the words', async () => {
+  assert.equal(await words(alternative(' ', '<p>We walked to the lake.</p>')), 'We walked to the lake.');
+  assert.equal(await words(alternative('Plain.', '<p>HTML.</p>')), 'Plain.');
+  assert.equal(await words(alternative('', '')), '');
+});
+test("Outlook's quoted email is left out when it follows the reply header", async () => {
+  const html =
+    '<div>We walked to the lake.</div><div id="appendonsend"></div><hr>' +
+    '<div id="divRplyFwdMsg"><b>From:</b> Release Notes<br><b>Sent:</b> Thursday</div>' +
+    '<div><p>Yesterday: old words #tag</p><a href="https://example.com/x">old link</a></div>';
+  const msg = await p.parseMessage(Buffer.from(MAIL + 'Content-Type: text/html\r\n\r\n' + html));
+  assert.equal(p.noteText(msg), 'We walked to the lake.');
+  assert.deepEqual(p.anchors(msg), {});
+});

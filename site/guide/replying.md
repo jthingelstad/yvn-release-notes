@@ -5,7 +5,7 @@ description: How a reply to the morning email becomes a note, and what happens w
 
 ## Just reply
 
-Hit reply, write anything, and send. Your reply becomes a note on the day of the email it answers. Type above the quoted email: the quoted part, a signature after a "--" line and "Sent from my iPhone" are left out.
+Hit reply, write anything, and send. Your reply becomes a note on the day of the email it answers. Type above the quoted email: the quoted part, a signature after a "--" line and "Sent from my iPhone" are left out. With nothing above it, what you typed under it is the note.
 
 Reply as often as you like. Each reply is its own note, and together they are the day's release notes, oldest first.
 

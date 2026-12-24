@@ -25,8 +25,12 @@ export function recipients(msg: Item): ['bounce' | 'complaint' | null, string[]]
     if (bounce.bounceType !== 'Permanent') return [null, []];
     return ['bounce', list(bounce.bouncedRecipients).map((r) => String(r.emailAddress ?? ''))];
   }
-  if (kind === 'Complaint')
-    return ['complaint', list(record(msg.complaint).complainedRecipients).map((r) => String(r.emailAddress ?? ''))];
+  if (kind === 'Complaint') {
+    const complaint = record(msg.complaint);
+    // "Not spam" is a person taking the email out of their spam folder.
+    if (complaint.complaintFeedbackType === 'not-spam') return [null, []];
+    return ['complaint', list(complaint.complainedRecipients).map((r) => String(r.emailAddress ?? ''))];
+  }
   return [null, []];
 }
 export function mailKind(msg: Item): string {

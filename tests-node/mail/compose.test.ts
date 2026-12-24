@@ -110,6 +110,9 @@ test('safe HTML/link rendering and code-point/sentence budgets', () => {
   assert.equal(c.asciiHtml('🌲<"&'), '&#127794;&lt;&quot;&amp;');
   assert.deepEqual(c.pastText('😀 one two three', 7), ['😀 one', true]);
   assert.deepEqual(c.pastText('a'.repeat(100), 12), ['', true]);
+  // Japanese has no spaces to cut at, and ends its sentences with 。
+  assert.deepEqual(c.pastText('湖まで歩いた日'.repeat(5), 12), ['湖まで歩いた日湖まで歩い', true]);
+  assert.deepEqual(c.sentenceText('湖まで歩いた。'.repeat(5), 12), ['湖まで歩いた。', true]);
   assert.equal(c.pastMore(false, { audio: 1 }), 'Hear the recording');
   assert.equal(c.pastMore(true, { image: 1, audio: 1 }), 'Read the rest, with the photo and a recording');
   assert.deepEqual(

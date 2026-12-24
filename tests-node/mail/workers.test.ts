@@ -1248,6 +1248,15 @@ test('complaints stop; transient bounce and routine delay do not; unknown mail y
   assert.equal((await f.store.profile('u'))?.status, 'active');
   await events.handler(sns(bounce('DeliveryDelay'), 'delay'), null, s);
   assert.equal(lines.length, 1);
+  // "Not spam" praises the email: told to the operator, and nothing stops.
+  const praise = bounce('Complaint') as { complaint: object };
+  await events.handler(
+    sns({ ...praise, complaint: { ...praise.complaint, complaintFeedbackType: 'not-spam' } }, 'praise'),
+    null,
+    s
+  );
+  assert.equal((await f.store.profile('u'))?.status, 'active');
+  assert.equal(lines.at(-1)?.feedback, 'not-spam');
   await events.handler(sns(bounce('Complaint'), 'complaint'), null, s);
   assert.equal((await f.store.profile('u'))?.stopped_reason, 'complaint');
   assert.equal(f.store.memory.read({ pk: 'TALLY#2026-10', sk: 'TALLY' })?.complaints, 1);

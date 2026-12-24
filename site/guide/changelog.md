@@ -21,6 +21,17 @@ Changelog is the fast way in, with your notes along. Your account and its settin
 
 It numbers itself the way Release Notes numbers you. It started on October 29, 2026, so that day is 0.0.0, and the foot of its Settings names the version and the build. Newest first.
 
+## 0.0.56 · December 24
+
+- **Commit waits for your files:** if a photo or a voice memo is still loading when you tap Commit, the note goes once it's in, instead of without it.
+- **The right place on each note:** where you were for the last note no longer goes with one you write later.
+- **Pinned tags stay pinned:** opening Pinned tags before your tags have loaded can't empty the list or bring back an old one.
+- **Signing out clears the box:** the note you were writing, its files and your sticky tag are cleared when you sign out. If your sign-in ends by itself and someone else signs in, your unsent note is held for your account.
+- **A swipe can't lose an edit:** swiping down no longer drops what you changed in a note. Only Cancel does.
+- **While a voice memo records,** the phone stays awake, and Changelog says so if the microphone stopped.
+- **Files go up once:** when the connection drops partway through a note's files, the ones already sent aren't sent again.
+- **Past midnight,** Changelog left open moves to the new day.
+
 ## 0.0.45 · December 13
 
 - **A note saved offline is never lost or doubled:** it keeps its words and files on your phone until Release Notes has them, and if Changelog sends it again, even weeks later, you still get one copy.

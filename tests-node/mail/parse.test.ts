@@ -93,4 +93,10 @@ test("Outlook's quoted email is left out when it follows the reply header", asyn
   const msg = await p.parseMessage(Buffer.from(MAIL + 'Content-Type: text/html\r\n\r\n' + html));
   assert.equal(p.noteText(msg), 'We walked to the lake.');
   assert.deepEqual(p.anchors(msg), {});
+  // One inside mail already quoted ends with that quote.
+  const nested =
+    '<blockquote><p>Older</p><div id="divRplyFwdMsg">From: Sam</div><div>Oldest</div></blockquote>' +
+    '<p>We walked to the lake.</p>';
+  const below = await p.parseMessage(Buffer.from(MAIL + 'Content-Type: text/html\r\n\r\n' + nested));
+  assert.equal(p.noteText(below), 'We walked to the lake.');
 });

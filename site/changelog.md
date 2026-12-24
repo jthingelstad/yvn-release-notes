@@ -15,6 +15,7 @@ Release Notes numbers itself the way it numbers you. It shipped on October 7, 20
 - One brief failure while the morning email is being put together no longer costs you that day's email.
 - An assistant connected to your account stays connected when you change what it may do just as it renews its access. An app or assistant that saves the same thing twice at once hears that it was saved.
 - A web address that ends in a bracket, as many Wikipedia pages do, opens the right page.
+- Words you type under the quoted email become a note when there are none above it. They used to be left out without a word. Replies from some mail apps that send no plain text now keep their words too, and leave the quoted email out.
 - Deleting your account also removes the original of any email that never became a note, such as one Release Notes turned away.
 
 ## 0.0.67 · December 13

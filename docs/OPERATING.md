@@ -252,18 +252,22 @@ names the `release-notes form`.
 
 ## DNS
 
-DNS for `yourversionnumber.com` is at Namecheap; Jamie applies records by
-hand. Read current values from DNS or the stack, never from this repo.
+DNS for `yourversionnumber.com` is in Route 53, as code: every record is in
+the zone stack in `~/Projects/projects-sysadmin`
+(`config/dns-yourversionnumber-com-stack.yaml`; its `docs/DNS-MIGRATION.md`,
+moved from Namecheap on 2026-10-27). Change a record there, never in the
+console, and never ask Jamie to add one at Namecheap, which stays the
+registrar only. Mail records (MX, SPF, DKIM, DMARC) change only with Jamie's
+approval line. Read current values from DNS or the zone stack, never from
+this repo.
 
-- The stack needs the three DKIM CNAMEs (stack outputs `DkimRecord1-3`), an
+- This stack needs the three DKIM CNAMEs (stack outputs `DkimRecord1-3`), an
   MX on the inbound subdomain to SES inbound, and an MX plus SPF on the MAIL
   FROM subdomain. DMARC is Jamie's own record. All were live on 2026-10-07.
 - The root domain's mail is Jamie's Fastmail (MX, SPF and `fm1-3._domainkey`,
   2026-10-08): notes@, postmaster@ and abuse@ reach Jamie. It is separate
   from the stack's records; the root SPF stays Fastmail-only, since SES
-  mail's SPF is checked on the MAIL FROM subdomain. In Namecheap, Mail
-  Settings stays "Custom MX"; any other choice rewrites the MX records, `in.`
-  included.
+  mail's SPF is checked on the MAIL FROM subdomain.
 - The web app adds two records: the ACM validation CNAME for
   `notes.yourversionnumber.com` and `notes` CNAME to the stack output
   `WebDistributionDomain`. The certificate lives outside the stack (an

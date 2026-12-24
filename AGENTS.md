@@ -331,8 +331,9 @@ Where things are (each module's design comment has its contract):
   every note. Any privacy copy must say so plainly.
 - **Transcripts** (Jamie, 2026-10-09: "speech to text on audio notes",
   Amazon Transcribe) are off until the subscriber ticks "Write out what I
-  say"; at most 30 jobs a subscriber a day. The account has no AI services
-  opt-out (Jamie, 2026-10-09: "I don't care if they keep it").
+  say"; at most 30 jobs and 120 minutes of recordings a subscriber a day
+  (`MAX_A_DAY`, `MINUTES_A_DAY` in `packages/backend/transcribe.ts`). The
+  account has no AI services opt-out (Jamie, 2026-10-09: "I don't care if they keep it").
 - **Photo descriptions** (Jamie, 2026-10-09: "image descriptions to allow
   images to appear in search", Claude Haiku 5.5 through the Anthropic API)
   are off until the subscriber ticks "Describe my photos".

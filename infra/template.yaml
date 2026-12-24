@@ -481,8 +481,9 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expires_at
         Enabled: true
-      # Read by the transcriber only: a note with a recording, or the
-      # setting just turned on (workers/transcribe.ts).
+      # Read by the transcriber (a note with a recording, or the setting just
+      # turned on: workers/transcribe.ts) and the describer (a note with a
+      # photo: workers/describe.ts).
       StreamSpecification:
         StreamViewType: NEW_AND_OLD_IMAGES
 

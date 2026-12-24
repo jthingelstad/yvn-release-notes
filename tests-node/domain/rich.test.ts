@@ -95,8 +95,7 @@ test('a backslash keeps a mark as typed, and links are never read for marks', ()
   assert.deepEqual(shown(read('See https://example.com/a_b_c_ and **https://example.com/x**.')), [
     ['para', 'See [https://example.com/a_b_c]_ and <b>[https://example.com/x]</b>.']
   ]);
-  // In rich text an address's last * or _ is read as a mark (links.ts
-  // TRAILING_RICH), as its last full stop is read as the sentence's.
+  // In rich text an address's last * or _ is read as a mark (bareAddress), as its last full stop is read as the sentence's.
   // Plain parsing keeps a trailing underscore in an address.
   assert.deepEqual(webParts('https://example.com/a_', false), [{ url: 'https://example.com/a_' }]);
 });

@@ -5,7 +5,7 @@ import { absolute, LINK_MS, mediaPath } from '../lib/files.ts';
 import { zoneName, zoneShortDate, zoneTime } from '../lib/format.ts';
 import { fieldOnly, named } from '../lib/tags.ts';
 import type { Media, Note, Part } from '../lib/types.ts';
-import { blocks, webParts, type Block, type Line } from '../../../packages/domain/rich.ts';
+import { bareAddress, blocks, webParts, type Block, type Line } from '../../../packages/domain/rich.ts';
 import { AppLink } from './common.tsx';
 import { useViewer } from './viewer.tsx';
 
@@ -124,7 +124,7 @@ export function NoteBody({ n, cls = 'text', mark }: { n: Note; cls?: string; mar
     body = [];
     let last = 0;
     for (const m of text.matchAll(URL_RE)) {
-      const url = m[0].replace(/[.,;:!?'")\]}]+$/, '');
+      const url = bareAddress(m[0], false);
       body.push(text.slice(last, m.index));
       body.push(
         <OutLink key={m.index} href={url}>

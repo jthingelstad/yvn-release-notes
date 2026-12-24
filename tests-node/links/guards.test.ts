@@ -135,3 +135,14 @@ test('in rich text a closing * or _ after an address is a mark; in plain text it
     ['https://example.com/b']
   );
 });
+
+test('a bare address keeps a closing bracket it opened, and only that one', async () => {
+  const wiki = 'https://en.wikipedia.org/wiki/Kubb_(game)';
+  for (const rich of [false, true])
+    for (const text of [wiki, `See ${wiki} today`, `${wiki}.`, `(see ${wiki})`, `(${wiki}).`])
+      assert.deepEqual(links.urls(text, rich), [wiki], text);
+  assert.deepEqual(links.urls(`**${wiki}**`, true), [wiki]);
+  assert.deepEqual(links.urls('(https://example.com/a)'), ['https://example.com/a']);
+  assert.deepEqual(links.urls('https://example.com/a))'), ['https://example.com/a']);
+  assert.deepEqual(links.segments(`(${wiki})`), ['(', { url: wiki, label: 'en.wikipedia.org/wiki/Kubb_(game)' }, ')']);
+});

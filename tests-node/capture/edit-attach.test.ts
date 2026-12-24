@@ -403,3 +403,35 @@ test('a commit whose answer is lost keeps the files when its receipt shows it la
   const second = ctx.objects.calls.filter((c) => c.operation === 'put')[1]!;
   await assert.rejects(() => ctx.objects.get(second.key), { name: 'NoSuchKey' });
 });
+
+test('a retry that overlaps its first try gets the answer the first one earned, not a refusal', async () => {
+  const { ctx, connect } = setup(false),
+    a = await connect(),
+    run = (tool: string, args: OAuthRow) =>
+      captureNote({ token: a.token, tool, arguments: args }, ctx, { fetchTitle: noFetch });
+  const made = (await run('notes_create', { text: 'First', idempotency_key: 'c' })).note as OAuthRow,
+    edit = {
+      date: made.date,
+      id: made.id,
+      text: 'Second',
+      revision: String(made.revision),
+      idempotency_key: 'e'
+    };
+  // The retry has looked for a receipt and found none; the first try lands
+  // before the retry reads the note.
+  const get = ctx.store.mcpGet.bind(ctx.store);
+  let first: OAuthRow | undefined;
+  ctx.store.mcpGet = async (...key) => {
+    const found = await get(...key);
+    if (key[1]?.startsWith('CAPTURE#') && !first) {
+      first = {};
+      first = await run('notes_edit', edit);
+    }
+    return found;
+  };
+  const retried = await run('notes_edit', edit);
+  assert.equal(first!.replayed, false);
+  assert.deepEqual(retried, { ...first, replayed: true });
+  // Another edit under its own key is still refused.
+  assert.equal((await run('notes_edit', { ...edit, idempotency_key: 'other' })).error, 'conflict');
+});

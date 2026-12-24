@@ -69,11 +69,27 @@ function keptField(day: string): Tag[] {
 const keepField = (day: string, field: readonly Tag[]) =>
   field.length ? store.set(fieldKey(day), JSON.stringify(field.map((t) => t.name))) : store.drop(fieldKey(day));
 
-// The name of a draft whose save failed, kept as its words are: the answer
-// may only have been lost, and the API then finds the note already there.
-const draftKey = (day: string) => `rn-draft-id-${day}`;
 const newDraft = () =>
   [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, '0')).join('');
+// The name each save goes by: the answer may only have been lost, and Save
+// pressed again must find the note already kept rather than write it twice.
+// It is the name of what was sent, not of the box: with other words, tags or
+// files it is another note, with a name of its own its retries share.
+const draftKey = (day: string) => `rn-draft-id-${day}`;
+export function draftFor(day: string, text: string, tags: Tag[], files: File[]): { id: string; of: string } {
+  const of = JSON.stringify([
+    text,
+    tags.map((t) => t.name),
+    files.map((f) => [f.name, f.size, f.type, f.lastModified])
+  ]);
+  try {
+    const last = JSON.parse(store.get(draftKey(day)) ?? 'null') as { id: string; of: string } | null;
+    if (last?.of === of) return last;
+  } catch {
+    // Not one of these: a new name.
+  }
+  return { id: newDraft(), of };
+}
 
 // Give it a `key` of the day, so another day starts with that day's draft.
 export function NoteForm({ day, label, placeholder, submit, initialTags = [], here = false, onUnsaved }: Props) {
@@ -185,7 +201,9 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
     }
     // The zone it is being written in, so its time reads as it did here.
     // Written here, it is rich text (docs/RICH-TEXT.md).
-    const draft = store.get(draftKey(day)) ?? newDraft();
+    // The field's tags; the #words in the text come after them.
+    const tags = field,
+      draft = draftFor(day, text, tags, files);
     const body: {
       text: string;
       tz: string;
@@ -198,10 +216,8 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
       text,
       tz: browserZone(),
       markup: 'rich',
-      draft
+      draft: draft.id
     };
-    // The field's tags; the #words in the text come after them.
-    const tags = field;
     if (tags.length) body.tags = tags.map((t) => t.name);
     if (at) body.place = kept(at);
     if (files.length) {
@@ -239,7 +255,7 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
         all = mergeTags(tags, since.field);
       setText(both);
       store.set(key, both);
-      store.set(draftKey(day), draft);
+      store.set(draftKey(day), JSON.stringify(draft));
       setField(all);
       keepField(day, all);
       putBack(pick.current, [...files, ...(pick.current?.files || [])]);

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Note, Today as TodayData } from '../lib/types.ts';
 import { todayQuery } from '../lib/queries.ts';
 import { Today } from '../pages/Today.tsx';
-import { NoteForm } from './noteform.tsx';
+import { draftFor, NoteForm } from './noteform.tsx';
 import { NoteList } from './notelist.tsx';
 
 vi.mock('@tanstack/react-router', async (real) => ({
@@ -71,6 +71,14 @@ describe('the note form', () => {
     expect(sent[2]!.body.draft).not.toBe(sent[0]!.body.draft);
   });
 
+  it('names a draft by its files too: another photo is another note', () => {
+    const photo = (name: string) => new File(['x'], name, { type: 'image/png', lastModified: 1 });
+    const first = draftFor(day, 'hello', [], [photo('a.png')]);
+    sessionStorage.setItem(`rn-draft-id-${day}`, JSON.stringify(first));
+    expect(draftFor(day, 'hello', [], [photo('a.png')]).id).toBe(first.id);
+    expect(draftFor(day, 'hello', [], [photo('b.png')]).id).not.toBe(first.id);
+  });
+
   it('keeps the next note when the one before it fails', async () => {
     render(form());
     let fail = (_: Response) => {};
@@ -82,6 +90,16 @@ describe('the note form', () => {
     await act(async () => fail(json({ error: 'unavailable' }, 503)));
     await waitFor(() => expect(box().value).toBe('first\n\nsecond, half'));
     expect(sessionStorage.getItem(`rn-draft-${day}`)).toBe('first\n\nsecond, half');
+    // Both together are another note than the first: a name of its own, which
+    // its own retries keep.
+    answers = [() => json({ error: 'unavailable' }, 503), () => json({ id: 'w-2' }, 201)];
+    await press();
+    await waitFor(() => expect(box().value).toBe('first\n\nsecond, half'));
+    await press();
+    await waitFor(() => expect(sent.length).toBe(3));
+    const [one, two, three] = sent.map((s) => s.body.draft);
+    expect(two).not.toBe(one);
+    expect(three).toBe(two);
   });
 });
 

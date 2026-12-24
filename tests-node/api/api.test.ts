@@ -212,6 +212,16 @@ test('settings lock birthday, pause boundaries/resume, inbox rotation, stop/rest
   assert.equal((await s.store.profile('u'))!.status, 'stopped');
   assert.equal((await s.call('PUT', '/api/me', { status: 'active' })).r.status, 200);
 });
+test('a new send time or city that leaves today with no email says so, in answer to that change alone', async () => {
+  const s = await setup();
+  s.ctx.now = Date.parse('2026-10-13T10:20:00Z') / 1000; // 5:20 am, before the 6:00 email
+  const put = async (change: Item) => (await s.call('PUT', '/api/me', change)).b as Item;
+  assert.equal((await put({ send_time: '02:15' })).starts_tomorrow, true);
+  assert.ok(!Object.hasOwn(await put({ describe: true }), 'starts_tomorrow'));
+  assert.ok(!Object.hasOwn((await s.call('GET', '/api/me')).b as Item, 'starts_tomorrow'));
+  assert.ok(!Object.hasOwn(await put({ send_time: '06:00' }), 'starts_tomorrow'));
+  assert.equal((await put({ place: city })).starts_tomorrow, true);
+});
 test('guarded writes merge same-key profile conditions and refuse session/profile races atomically', async () => {
   const s = await setup(),
     proved = withWebProof(s.store, 'u', auth.digest(s.token), now);

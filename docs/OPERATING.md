@@ -118,6 +118,9 @@ write need Jamie's go for a live run (`AGENTS.md`, Operating).
 
 ## Turnstile
 
+- **Live is in `enforce`** (2026-12-24, Jamie's approval). A person who says
+  they can't sign in may be held by the check: their page says why. Going
+  back is `./deploy.sh --turnstile-mode=observe`.
 - Set it from the Mac, as the admin id is: `./deploy.sh --turnstile-mode=enforce`
   (or `observe`, `off`, `default` to clear it back to the code's default).
 - Read the observe numbers in Logs Insights on the web function's log group:

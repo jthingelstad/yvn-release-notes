@@ -800,7 +800,9 @@ Where things are (each module's design comment has its contract):
   `observe` (the default) refuses nobody, `off` skips the check, and
   `enforce` refuses `fail` and `missing`; since a Cloudflare outage also
   means `missing`, enforcing is its own decision, made from the observe
-  numbers. The sign-in rate limits stay as they are (their alarm was removed
+  numbers. Live has been in `enforce` since 2026-12-24, on Jamie's approval
+  and after a real web sign-in passed the check. An ordinary deploy keeps the
+  mode it finds; `--turnstile-mode=default` would put it back to `observe`. The sign-in rate limits stay as they are (their alarm was removed
   2026-11-03; the metric stays).
 - **The API answers only CloudFront.** Each Lambda Web Function endpoint uses
   IAM authentication and CloudFront OAC signs every origin request; the

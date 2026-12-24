@@ -132,7 +132,7 @@ function useSave() {
     const r = await api<Me>('PUT', '/api/me', change);
     if (r.ok) client.setQueryData(['me'], r.data);
     else problem.show(r.data, field);
-    return r.ok;
+    return r.ok ? r.data : null;
   };
 }
 
@@ -145,9 +145,10 @@ function useSetting<T>(stored: T) {
   const change = async (v: T, body: Record<string, unknown>, field: HTMLElement | null) => {
     setPending({ v });
     setSaved(false);
-    const ok = await save(body, problem, field);
-    setSaved(ok);
+    const now = await save(body, problem, field);
+    setSaved(!!now);
     setPending(null); // back to what is stored
+    return now;
   };
   return { value: pending ? pending.v : stored, saved, problem, change };
 }
@@ -313,6 +314,11 @@ function Account({ p }: { p: Me }) {
   const emailsProblem = useProblem();
   const focusLater = useFocusLater();
   const [picking, setPicking] = useState(false);
+  // The change that left today with no email, and the day it was made.
+  const [late, setLate] = useState<{ field: 'time' | 'city'; day: string } | null>(null);
+  const changed = (field: 'time' | 'city', now: Me | null) => {
+    if (now) setLate(now.starts_tomorrow ? { field, day: now.today } : null);
+  };
   const [pickerKey, setPickerKey] = useState(0);
   const cityInput = useRef<HTMLInputElement>(null);
   const changeCity = useRef<HTMLButtonElement>(null);
@@ -325,6 +331,9 @@ function Account({ p }: { p: Me }) {
     : p.pause
       ? pauseLine(p)
       : `Arriving every day at ${clock(p.send_time)}.`;
+
+  const startsTomorrow = (field: 'time' | 'city') =>
+    late?.field === field && late.day === p.today && !stopped && !p.pause;
 
   const closePicker = () => {
     setPickerKey((k) => k + 1);
@@ -343,11 +352,13 @@ function Account({ p }: { p: Me }) {
               <SendTimeSelect
                 id="send-time"
                 value={time.value}
-                onChange={(v) => time.change(v, { send_time: v }, document.getElementById('send-time'))}
+                onChange={async (v) =>
+                  changed('time', await time.change(v, { send_time: v }, document.getElementById('send-time')))
+                }
               />
             </label>
             <p className="aside saved" id="send-time-saved" role="status" hidden={!time.saved}>
-              Saved.
+              {startsTomorrow('time') ? 'Saved. Starts tomorrow.' : 'Saved.'}
             </p>
             <ErrorLine line={time.problem.line} />
           </section>
@@ -358,6 +369,9 @@ function Account({ p }: { p: Me }) {
               <span className="settings-timezone hint" data-field="tz">
                 {p.tz}
               </span>
+            </p>
+            <p className="aside saved" id="city-saved" role="status" hidden={!startsTomorrow('city')}>
+              Saved. Starts tomorrow.
             </p>
             <button
               ref={changeCity}
@@ -379,7 +393,9 @@ function Account({ p }: { p: Me }) {
                 placeholder="Start typing a city"
                 inputRef={cityInput}
                 onPick={async (place) => {
-                  if (await save({ place }, cityProblem, cityInput.current)) closePicker();
+                  const now = await save({ place }, cityProblem, cityInput.current);
+                  changed('city', now);
+                  if (now) closePicker();
                 }}
               />
               <ErrorLine line={cityProblem.line} />

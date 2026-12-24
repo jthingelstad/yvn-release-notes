@@ -44,7 +44,7 @@ You can also connect an agent such as Claude or ChatGPT to your notes. It reads 
 
 ## What happens when I travel?
 
-Your days follow the time zone of your city in Settings. Change the city and the email follows it, at the same time of day where you are.
+Your days follow the time zone of your city in Settings. Change the city and the email follows it, at the same time of day where you are. If that leaves today without an email, because the time has passed there, Settings says "Starts tomorrow".
 
 ## Can I take a break?
 

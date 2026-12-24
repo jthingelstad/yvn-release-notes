@@ -122,6 +122,8 @@ export interface Me {
   country?: string;
   pause?: { from: string; through: string };
   pause_starts: string;
+  // In answer to a new send time or city alone: today has no email any more
+  starts_tomorrow?: boolean;
   // the standing address, for a note by email any day (inbound.py)
   inbox?: string;
   // On the Weekly Thing's list (packages/backend/weekly-thing.ts); absent

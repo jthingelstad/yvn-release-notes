@@ -3,9 +3,10 @@
 import { photoOf } from './profile-photo.ts';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { SessionService, reject } from './sessions.ts';
-import type { Item, Key } from './store-types.ts';
+import { Subscriber, type Item, type Key } from './store-types.ts';
 import { chosen, clean, notePlaceOf } from './places.ts';
 import { iso, localDay, validDay, addDays, daysBetween } from '../domain/dates.ts';
+import { startsTomorrow } from '../domain/send-time.ts';
 import { profileView, pauseStart } from './views.ts';
 import { validCode, digest, clearCookie, sessionExpiry } from './auth.ts';
 import { keys, thumbKeys } from './media.ts';
@@ -273,11 +274,15 @@ export async function updateAccount(service: SessionService, b: Item): Promise<I
       ? [{ kind: 'status.restarted', id: eventId(), fields: { via: 'web', reason: p.stopped_reason ?? null } }]
       : [])
   ]);
-  return profileView(
-    Object.fromEntries(Object.entries({ ...p, ...fields }).filter(([k]) => !remove.includes(k))),
-    ctx.now,
-    ctx.inboundDomain
-  );
+  const saved = Object.fromEntries(Object.entries({ ...p, ...fields }).filter(([k]) => !remove.includes(k)));
+  return {
+    ...profileView(saved, ctx.now, ctx.inboundDomain),
+    // Said once, in answer to the change: Settings says "Starts tomorrow".
+    ...((Object.hasOwn(fields, 'send_time') || Object.hasOwn(fields, 'tz')) &&
+    startsTomorrow(Subscriber.fromItem(p), Subscriber.fromItem(saved), ctx.now)
+      ? { starts_tomorrow: true }
+      : {})
+  };
 }
 export async function changePause(service: SessionService, b: Item | null): Promise<Item> {
   const { uid, profile: p } = await service.account(),

@@ -60,8 +60,9 @@ import {
   type Thumbnail,
   mapLink
 } from '../packages/mail/compose.ts';
-export const WINDOW = 3 * 3600,
-  RESERVE_MS = 20000,
+import { isDue, localNow, type LocalTime } from '../packages/domain/send-time.ts';
+export { isDue, localNow };
+export const RESERVE_MS = 20000,
   WEATHER_BUDGET = 30,
   CENSUS_MS = 10000;
 export const UNREAD = Symbol('unread');
@@ -86,49 +87,8 @@ export interface SenderEvent {
   now?: string;
   send_now?: string;
 }
-export interface LocalTime {
-  day: string;
-  hour: number;
-  minute: number;
-  second: number;
-  iso: string;
-}
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'Error';
-}
-export function localNow(now: number, tz: string): LocalTime {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(new Date(now * 1000)),
-    read = (key: string) => parts.find((p) => p.type === key)!.value,
-    day = `${read('year')}-${read('month')}-${read('day')}`,
-    hour = Number(read('hour')),
-    minute = Number(read('minute')),
-    second = Number(read('second')),
-    wall = Date.parse(`${day}T${read('hour')}:${read('minute')}:${read('second')}Z`) / 1000,
-    offset = wall - Math.floor(now),
-    sign = offset < 0 ? '-' : '+';
-  return {
-    day,
-    hour,
-    minute,
-    second,
-    iso: `${day}T${read('hour')}:${read('minute')}:${read('second')}${sign}${String(Math.floor(Math.abs(offset) / 3600)).padStart(2, '0')}:${String(Math.floor((Math.abs(offset) % 3600) / 60)).padStart(2, '0')}`
-  };
-}
-export function isDue(sub: Subscriber, local: LocalTime): boolean {
-  if (sub.last_sent_date && sub.last_sent_date >= local.day) return false;
-  const [h, m] = sub.send_time.split(':').map(Number),
-    start = h! * 3600 + m! * 60,
-    now = local.hour * 3600 + local.minute * 60 + local.second;
-  return start <= now && now < Math.min(start + WINDOW, 86400);
 }
 export async function readStreak(s: SenderServices, sub: Subscriber, day: string): Promise<Streak | null> {
   try {

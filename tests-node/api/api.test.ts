@@ -291,6 +291,16 @@ test('account deletion requires purpose-separated code and removes all user obje
   );
   await s.store.putNote('u', '2026-10-07', 'email', { text: 'Private', raw_key: 'raw/fictional' });
   await s.objects.put('raw/fictional', Buffer.from('fixture'), { type: 'text/plain' });
+  // Emails that made no note: refused, and failed (its original is untagged,
+  // so nothing would ever expire it).
+  for (const [id, outcome] of [
+    ['refused1', 'not-filed'],
+    ['failed1', 'failed']
+  ]) {
+    s.store.seed({ pk: 'USER#u', sk: `ACTIVITY#2026-10-07T12:00:00Z#mail#${id}`, kind: 'mail', message: id, outcome });
+    await s.objects.put(`raw/${id}`, Buffer.from('fixture'), { type: 'message/rfc822' });
+  }
+  await s.objects.put('raw/another', Buffer.from('fixture'), { type: 'message/rfc822' });
   await s.objects.put('media/u/staged/orphan.pdf', Buffer.from('%PDF-fixture'), { type: 'application/pdf' });
   await s.objects.put('exports/u/orphan.zip', Buffer.from('zip'), { type: 'application/zip' });
   // The profile photo goes by its PROFILE pointer, before the last sweep.
@@ -307,6 +317,7 @@ test('account deletion requires purpose-separated code and removes all user obje
   assert.equal(await s.store.getSession(auth.digest(s.token)), null);
   assert.equal((await s.call('GET', '/api/me')).r.status, 401);
   assert.ok(s.objects.calls.some((c) => c.operation === 'remove' && c.key === 'raw/fictional'));
+  assert.deepEqual(await s.objects.list('raw/'), ['raw/another'], 'every original of this account goes, no one else’s');
   assert.ok(!JSON.stringify(s.logs).includes('Private'));
 });
 

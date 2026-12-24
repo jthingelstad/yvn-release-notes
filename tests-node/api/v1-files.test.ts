@@ -197,6 +197,37 @@ test('a note takes uploaded files: checked, copied, numbered, and the pending fi
   assert.deepEqual([none.error, none.field], ['invalid_request', 'uploads']);
 });
 
+test('a retry that overlaps the first request answers its note, not a refusal of its files or count', async () => {
+  for (const last of [false, true]) {
+    const s = setup(),
+      t = await make(s.ctx),
+      photo = await upload(s, t.token, 'image/png', png(), 'lake.png'),
+      send = () => s.write(t.token, 'notes.create', { uploads: [{ upload: photo.upload, type: photo.type }] }, 'k1'),
+      get = s.ctx.store.mcpGet.bind(s.ctx.store);
+    let first: Awaited<ReturnType<typeof send>> | undefined,
+      looked = false;
+    // The first commits just after the second finds no receipt.
+    s.ctx.store.mcpGet = async (pk, sk) => {
+      const row = await get(pk, sk);
+      if (!looked && !row && pk === 'USER#u' && String(sk).startsWith('CAPTURE#api#')) {
+        looked = true;
+        first = await send();
+        if (last)
+          for (const r of s.ctx.store.memory.all())
+            if (r.pk === 'MCPMETA#u' && typeof r.n === 'number') s.ctx.store.seed({ ...r, n: 10_000 });
+      }
+      return row;
+    };
+    const second = await send();
+    assert.ok(looked);
+    assert.equal(first!.status, 201);
+    assert.equal(second.status, 201, JSON.stringify(second));
+    assert.equal(second.replayed, true);
+    assert.equal(notes(s).length, 1);
+    assert.ok(live(s.objects, String((notes(s)[0]!.media as OAuthRow[])[0]!.key)));
+  }
+});
+
 test('files need media:write, the token’s own prefix, and bytes that match their form', async () => {
   const s = setup(),
     plain = await make(s.ctx, ['notes:write'], 'Plain'),

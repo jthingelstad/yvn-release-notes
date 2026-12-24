@@ -461,3 +461,35 @@ test('registration counts each /64 and its /48, and every client against one tot
   assert.equal(await register('2001:db8:3::1'), 429);
   assert.equal(await register('2001:db8:3::2', 'com.yourversionnumber.changelog:/oauth', 'Changelog'), 429);
 });
+
+// A commit refused for any other reason than a used token once ended the
+// connection as stolen, and the assistant had to be connected again.
+test('a refresh that meets another change tries again; only a used token ends the connection', async () => {
+  const ctx = fixture(),
+    service = new OAuthService(ctx),
+    body = await consent(ctx),
+    first = await service.exchange(body),
+    refresh = (token: unknown) =>
+      service.exchange({
+        grant_type: 'refresh_token',
+        refresh_token: String(token),
+        client_id: body.client_id,
+        resource: body.resource
+      }),
+    commit = ctx.store.mcpCommit.bind(ctx.store),
+    ended = () => ctx.store.memory.all().filter((r) => r.kind === 'connection.removed');
+  let refuse = 1;
+  ctx.store.mcpCommit = async (...args) => (refuse-- > 0 ? false : commit(...args));
+  const second = await refresh(first.refresh_token);
+  assert.ok(second.access_token);
+  assert.equal(ended().length, 0);
+  refuse = 99;
+  await assert.rejects(refresh(second.refresh_token), (e: { status?: number }) => e.status === 503);
+  assert.equal(ended().length, 0);
+  refuse = 0;
+  // The same token still works, and two at once still end the connection.
+  const both = await Promise.allSettled([refresh(second.refresh_token), refresh(second.refresh_token)]);
+  assert.ok(both.some((r) => r.status === 'rejected'));
+  assert.equal(ended().length, 1);
+  assert.equal(ended()[0]!.reason, 'token-reuse');
+});

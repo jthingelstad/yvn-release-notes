@@ -461,7 +461,8 @@ notes.yourversionnumber.com
 - **Sign-in** follows Elixir's design (`packages/auth/src/magic.mjs`):
   - The link and the code burn one shared single-use row. Code attempts are
     counted before comparing, capped at 5, compared in constant time.
-  - At most 20 wrong codes per address a day, across all its sign-ins.
+  - At most 20 wrong codes a day for an address from one network, and 100
+    from everywhere, across all its sign-ins.
   - Only hashes are stored.
   - The answer is the same whether or not the address has an account.
   - The link lands on a "Sign in" button, because mail scanners open links.
@@ -470,10 +471,12 @@ notes.yourversionnumber.com
   mail, so these limits protect both.
   Only plain addresses are accepted (an ASCII dot-atom at a domain name, no
   quotes, display names or lists), so one mailbox can't be written many
-  ways. The limits are 5 sign-in emails per address (without any +tag, and
-  at Gmail without dots, with googlemail.com as gmail.com), 20 per network
-  (an IPv4 address or an IPv6 /64), 60 per IPv6 /48 and 200 in all to
-  addresses with no account, each per hour; past one, the answer is 429. A
+  ways. The limits are the one sign-in standard (Jamie, 2026-12-24), the same
+  in Elixir, Thingy, the thingelstad.com MCP and Road Sign Math; never change
+  one here alone. Sign-in emails an hour: 5 to an address (without any +tag,
+  and at Gmail without dots, with googlemail.com as gmail.com) from one
+  network (an IPv4 address or an IPv6 /64), 20 to that address in all, 20 per
+  network and 200 in all to addresses with no account; past one, the answer is 429. A
   member's mail never counts toward the 200, so made-up addresses can't keep
   members from signing in. While the total holds, a 429 for one address and
   a 202 for another says which has an account. The 2026-11-08 stop on a

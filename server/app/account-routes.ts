@@ -162,7 +162,7 @@ export async function accountRoutes(
       const email = auth.normalEmail(b.email),
         code = auth.validCode(b.code);
       if (!email || !code) reject(400, 'email-and-code');
-      login = await service.checkCode(email, code);
+      login = await service.checkCode(email, code, viewer);
       how = 'code';
     }
     const email = String(login.email),
@@ -232,7 +232,9 @@ export async function accountRoutes(
       return json({ ...view, ...(ctx.adminUserId && session.user_id === ctx.adminUserId ? { admin: true } : {}) });
     }
     if (method === 'DELETE')
-      return json({ ok: true }, 200, { 'set-cookie': await deleteAccount(service, await body(service.request)) });
+      return json({ ok: true }, 200, {
+        'set-cookie': await deleteAccount(service, await body(service.request), viewer)
+      });
     const s = await service.signedIn();
     // A new address hears whether it may make an account before setup asks
     // for anything; the save checks again.

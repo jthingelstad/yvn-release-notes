@@ -263,6 +263,26 @@ test('HTTP daily guess cap spans fresh logins but still permits the unguessable 
     (await s.call('POST', '/api/auth/verify', { email: 'ada@example.com', code: next.code })).response.status,
     429
   );
+  // Another network has its own twenty, so a stranger's guesses don't stop the owner's code.
+  const day = Math.floor(initial / 86400),
+    wrong = 'codefail:' + auth.digest('ada@example.com');
+  assert.equal(await s.store.peek(wrong, day), auth.WRONG_CODES_PER_PLACE);
+  s.setViewer('198.51.100.77');
+  assert.equal(
+    (await s.call('POST', '/api/auth/verify', { email: 'ada@example.com', code: '000000' })).data.error,
+    'wrong-code'
+  );
+  // At a hundred from everywhere no network's code is looked at.
+  s.store.seed({
+    pk: `RATE#${wrong}#${day}`,
+    sk: 'RATE',
+    n: auth.WRONG_CODES_PER_ADDRESS,
+    expires_at: initial + 86400
+  });
+  assert.equal(
+    (await s.call('POST', '/api/auth/verify', { email: 'ada@example.com', code: next.code })).response.status,
+    429
+  );
   assert.equal((await s.call('POST', '/api/auth/verify', { token: next.token })).response.status, 200);
   s.setNow(initial + 86400);
   await s.login();
@@ -279,6 +299,16 @@ test('sign-in limits compose address/IPv4/IPv6/total budgets; refusal consumes n
   const before = s.store.memory.all();
   assert.equal((await s.call('POST', '/api/auth/start', { email: 'ada@example.com' })).response.status, 429);
   assert.deepEqual(s.store.memory.all(), before);
+  // The same address from other networks: five each, twenty in all.
+  for (let net = 1; net <= 3; net++) {
+    s.setViewer(`198.51.101.${net}`);
+    for (let n = 0; n < 5; n++)
+      assert.equal((await s.call('POST', '/api/auth/start', { email: 'ada@example.com' })).response.status, 202);
+  }
+  s.setViewer('198.51.101.4');
+  assert.equal((await s.call('POST', '/api/auth/start', { email: 'ada@example.com' })).response.status, 429);
+  assert.ok(s.logs.some((row) => row.event === 'mail-limited' && row.limit === 'address'));
+  s.setViewer('198.51.100.1');
   for (let n = 0; n < 201; n++) await s.call('POST', '/api/auth/start', { email: `fictional${n}@example.com` });
   assert.equal(await s.store.peek('all', hour), 20);
   s.setViewer('198.51.100.2');
@@ -288,7 +318,7 @@ test('sign-in limits compose address/IPv4/IPv6/total budgets; refusal consumes n
     ipv6.setViewer(`2001:db8:1:${subnet}::9`);
     for (let n = 0; n < 20; n++) await ipv6.call('POST', '/api/auth/start', { email: `v${subnet}-${n}@example.com` });
   }
-  assert.equal(await ipv6.store.peek('all', hour), 60);
+  assert.equal(await ipv6.store.peek('all', hour), 80, 'each /64 has its own twenty');
   ipv6.setViewer('2001:db8:2:1::9');
   assert.equal((await ipv6.call('POST', '/api/auth/start', { email: 'bea@example.com' })).response.status, 202);
   ipv6.store.seed({ pk: `RATE#all#${hour}`, sk: 'RATE', n: 200, expires_at: initial + 7200 });

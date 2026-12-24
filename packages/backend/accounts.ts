@@ -343,12 +343,12 @@ async function removeAll(objects: { remove(key: string): Promise<void> }, list: 
   );
   for (const result of results) if (result.status === 'rejected') throw result.reason;
 }
-export async function deleteAccount(service: SessionService, b: Item): Promise<string> {
+export async function deleteAccount(service: SessionService, b: Item, viewer: string): Promise<string> {
   const { uid, profile: p, session: s } = await service.account(true),
     ctx = service.context,
     code = validCode(b.code);
   if (!code) reject(400, 'email-and-code');
-  await service.checkCode(String(p.email), code, 'delete');
+  await service.checkCode(String(p.email), code, viewer, 'delete');
   // Explicit purpose proof grants deletion cleanup; regular writes retain guards.
   ctx.store = service.rawStore;
   await new OAuthService(ctx).deleteUser(uid);

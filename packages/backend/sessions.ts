@@ -106,16 +106,13 @@ export class SessionService {
    * in. */
   async reserveMail(email: string, viewer: string | undefined, member: boolean): Promise<void> {
     const hour = Math.floor(this.context.now / 3600),
+      inbox = auth.digest(auth.limitAddress(email)),
+      net = viewer === undefined ? undefined : auth.digest(auth.network(viewer)),
       checks = [
-        { name: 'address', key: 'email:' + auth.digest(auth.limitAddress(email)), limit: auth.LIMIT_PER_ADDRESS }
+        { name: 'place', key: `place:${inbox}:${net ?? 'account'}`, limit: auth.LIMIT_PER_PLACE },
+        { name: 'address', key: 'email:' + inbox, limit: auth.LIMIT_PER_ADDRESS }
       ];
-    if (viewer !== undefined) {
-      const net = auth.network(viewer),
-        wide = auth.network(viewer, 48);
-      checks.push({ name: 'network', key: 'net:' + auth.digest(net), limit: auth.LIMIT_PER_NETWORK });
-      if (wide !== net)
-        checks.push({ name: 'network48', key: 'net48:' + auth.digest(wide), limit: auth.LIMIT_PER_NETWORK48 });
-    }
+    if (net !== undefined) checks.push({ name: 'network', key: 'net:' + net, limit: auth.LIMIT_PER_NETWORK });
     if (!member) checks.push({ name: 'total', key: 'all', limit: auth.LIMIT_TOTAL });
     const result = await this.context.store.reserveMail(
       checks.map((c) => ({ key: c.key, limit: c.limit, period: hour }))
@@ -140,13 +137,19 @@ export class SessionService {
     );
     return { token, code };
   }
-  async checkCode(email: string, code: string, purpose: Purpose = 'signin'): Promise<Item> {
+  async checkCode(email: string, code: string, viewer: string, purpose: Purpose = 'signin'): Promise<Item> {
     const store = this.context.store,
       hash = await store.newestLogin(auth.digest(email), purpose);
     if (!hash) reject(400, 'code-expired');
+    // Wrong codes over the day, for the address from this network and from
+    // everywhere. At either limit no code is looked at, right or wrong.
     const wrong = 'codefail:' + auth.digest(email),
+      place = `${wrong}:${auth.digest(auth.network(viewer))}`,
       day = Math.floor(this.context.now / 86400);
-    if ((await store.peek(wrong, day)) >= auth.MAX_WRONG_CODES_A_DAY) {
+    if (
+      (await store.peek(place, day)) >= auth.WRONG_CODES_PER_PLACE ||
+      (await store.peek(wrong, day)) >= auth.WRONG_CODES_PER_ADDRESS
+    ) {
       this.log({ event: 'code-limited' });
       reject(429, 'limited');
     }
@@ -158,6 +161,7 @@ export class SessionService {
           'code-expired'
       );
     if (!auth.same(auth.digest(code), String(spent.code_hash))) {
+      await store.count(place, day, 86400);
       await store.count(wrong, day, 86400);
       const left = auth.MAX_CODE_ATTEMPTS - Number(spent.attempts);
       reject(400, left ? 'wrong-code' : 'too-many-tries', { tries_left: left });

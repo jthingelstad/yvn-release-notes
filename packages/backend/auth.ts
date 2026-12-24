@@ -11,16 +11,23 @@ export const LOGIN_TTL = 900;
  * sign-up gives it a whole session. */
 export const SIGNUP_TTL = 3600;
 export const MAX_CODE_ATTEMPTS = 5;
-export const MAX_WRONG_CODES_A_DAY = 20;
+// The one sign-in standard (Jamie, 2026-12-24), the same numbers in every
+// product that emails a code: change them everywhere or nowhere. A network is
+// an IPv4 address or an IPv6 /64.
+/** Wrong codes a day for one address: from one network, and from everywhere. */
+export const WRONG_CODES_PER_PLACE = 20;
+export const WRONG_CODES_PER_ADDRESS = 100;
 export const SESSION_IDLE = 14 * 86400;
 /** However much it's used, a session ends this long after it signed in
  * (Jamie, 2026-11-08, product call 2 of the security audit). */
 export const SESSION_MAX = 90 * 86400;
 export const SESSION_TOUCH = 86400;
 export const COOKIE = '__Host-rn';
-export const LIMIT_PER_ADDRESS = 5;
+/** Sign-in emails an hour: to one address from one network, to one address
+ * from everywhere, and from one network to any address. */
+export const LIMIT_PER_PLACE = 5;
+export const LIMIT_PER_ADDRESS = 20;
 export const LIMIT_PER_NETWORK = 20;
-export const LIMIT_PER_NETWORK48 = 60;
 /** Sign-in emails an hour to addresses with no account, all together. A
  * member's mail never counts toward it, so members can always sign in. */
 export const LIMIT_TOTAL = 200;
@@ -87,6 +94,9 @@ export function limitAddress(email: string): string {
     bare = local.split('+')[0] || local;
   return `${domain === 'gmail.com' ? bare.replaceAll('.', '') || bare : bare}@${domain}`;
 }
+/** The network an address is on: the IPv4 address, or the IPv6 /64, which is
+ * what the sign-in limits count. The OAuth requests' limit also asks for the
+ * /48 (`oauth.ts`). */
 export function network(viewer: string, prefix = 64): string {
   try {
     const ip = ipaddr.parse(viewer);

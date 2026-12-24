@@ -546,7 +546,7 @@ export class OAuthService {
   }
   /** Requests an hour from one network: an IPv4 address, or an IPv6 /64,
    * and the /48 around it at three times that (one site can hold 65,536
-   * /64s; 2026-11-08, SIGNIN-7), as the sign-in email's limits do. */
+   * /64s; 2026-11-08, SIGNIN-7). */
   async limited(viewer: string, kind: string, ceiling: number): Promise<void> {
     const hour = Math.floor(this.context.now / 3600),
       net = network(viewer),

@@ -45,6 +45,9 @@ export function UpcomingText() {
     [busy, run] = useBusy(),
     focusLater = useFocusLater(),
     [text, setText] = useState<string | null>(null),
+    // The saved dates the text was made from: a date added elsewhere while it
+    // is edited isn't in the text, and that must not read as deleting it.
+    [base, setBase] = useState<UpcomingEntry[]>([]),
     [problems, setProblems] = useState<TextProblem[]>([]),
     [preview, setPreview] = useState<Preview | null>(null),
     [notice, setNotice] = useState(''),
@@ -55,6 +58,7 @@ export function UpcomingText() {
     shown = text ?? upcomingText(entries);
 
   function edit(next: string) {
+    if (text === null) setBase(entries);
     setText(next);
     setPreview(null);
     setProblems([]);
@@ -66,7 +70,7 @@ export function UpcomingText() {
     setPreview(null);
     setNotice('');
     if (parsed.problems.length) return setProblems(parsed.problems);
-    const plan = planUpcomingText(parsed.lines, entries),
+    const plan = planUpcomingText(parsed.lines, text === null ? entries : base),
       batch = batchFor(plan);
     if (!batch.add.length && !batch.change.length && !batch.remove.length) {
       setProblems([]);

@@ -73,29 +73,41 @@ export function withWebProof(
             }
           });
       }
-      try {
-        await store.client.send(new TransactWriteCommand({ TransactItems: operations }));
-      } catch (error) {
-        // Store's conditional single-item methods expect their original error
-        // kind (e.g. a full upload counter returns false). Translate only an
-        // independently refused primary operation with both web proofs intact.
-        // Merged proofs, unknown outcomes and real transactions remain errors.
-        const reasons =
-          error instanceof Error && error.name === 'TransactionCanceledException'
-            ? (error as Error & { CancellationReasons?: { Code?: string }[] }).CancellationReasons
-            : undefined;
-        if (
-          name !== 'TransactWriteCommand' &&
-          !mergedProof &&
-          reasons?.length === operations.length &&
-          reasons[0]?.Code === 'ConditionalCheckFailed' &&
-          reasons.slice(1).every((reason) => reason.Code === 'None')
-        )
-          throw Object.assign(new Error('Conditional check failed', { cause: error }), {
-            name: 'ConditionalCheckFailedException'
-          });
-        throw error;
-      }
+      for (let attempt = 0; ; attempt++)
+        try {
+          await store.client.send(new TransactWriteCommand({ TransactItems: operations }));
+          break;
+        } catch (error) {
+          // Store's conditional single-item methods expect their original error
+          // kind (e.g. a full upload counter returns false). Translate only an
+          // independently refused primary operation with both web proofs intact.
+          // Merged proofs, unknown outcomes and real transactions remain errors.
+          // A write refused only because another touched the same row at that
+          // moment (the morning email on the profile, say) wrote nothing: again.
+          const reasons =
+            error instanceof Error && error.name === 'TransactionCanceledException'
+              ? (error as Error & { CancellationReasons?: { Code?: string }[] }).CancellationReasons
+              : undefined;
+          if (
+            attempt < 4 &&
+            reasons?.some((reason) => reason.Code === 'TransactionConflict') &&
+            reasons.every((reason) => reason.Code === 'TransactionConflict' || reason.Code === 'None')
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+            continue;
+          }
+          if (
+            name !== 'TransactWriteCommand' &&
+            !mergedProof &&
+            reasons?.length === operations.length &&
+            reasons[0]?.Code === 'ConditionalCheckFailed' &&
+            reasons.slice(1).every((reason) => reason.Code === 'None')
+          )
+            throw Object.assign(new Error('Conditional check failed', { cause: error }), {
+              name: 'ConditionalCheckFailedException'
+            });
+          throw error;
+        }
       if (
         name === 'UpdateCommand' &&
         'ReturnValues' in input &&

@@ -100,5 +100,18 @@ for (const sample of fixture.cases)
       Object.values(row).forEach(named);
     };
     named(body);
+    // The mark an edit sends back (2026-12-24), on every note. Tested in
+    // note-safety.test.ts.
+    const marked = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(marked);
+      if (!v || typeof v !== 'object') return;
+      const row = v as Record<string, unknown>;
+      if ('source' in row && 'text' in row) {
+        assert.match(String(row.revision), /^[0-9a-f]{24}$/);
+        delete row.revision;
+      }
+      Object.values(row).forEach(marked);
+    };
+    marked(body);
     assert.deepEqual(body, sample.response);
   });

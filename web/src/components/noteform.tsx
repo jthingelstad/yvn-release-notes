@@ -11,7 +11,7 @@
 // saved note earned shows under the form (unlock.tsx).
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
-import { useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../lib/api.ts';
 import { browserZone } from '../lib/format.ts';
 import { FILES, sendFiles } from '../lib/files.ts';
@@ -41,6 +41,8 @@ interface Props {
   initialTags?: readonly string[];
   // "Add where I am" (Settings): a note saved with no place gets Here's
   here?: boolean;
+  // Told whether anything here isn't saved yet, so the page keeps its day.
+  onUnsaved?: (unsaved: boolean) => void;
 }
 
 // A place waiting for a day's next note (this tab only, as a draft is).
@@ -67,8 +69,14 @@ function keptField(day: string): Tag[] {
 const keepField = (day: string, field: readonly Tag[]) =>
   field.length ? store.set(fieldKey(day), JSON.stringify(field.map((t) => t.name))) : store.drop(fieldKey(day));
 
+// The name of a draft whose save failed, kept as its words are: the answer
+// may only have been lost, and the API then finds the note already there.
+const draftKey = (day: string) => `rn-draft-id-${day}`;
+const newDraft = () =>
+  [...crypto.getRandomValues(new Uint8Array(10))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 // Give it a `key` of the day, so another day starts with that day's draft.
-export function NoteForm({ day, label, placeholder, submit, initialTags = [], here = false }: Props) {
+export function NoteForm({ day, label, placeholder, submit, initialTags = [], here = false, onUnsaved }: Props) {
   const key = `rn-draft-${day}`;
   const [text, setText] = useState(() => store.get(key) || '');
   // Tags travel in the fragment, never a server-visible query or request.
@@ -107,6 +115,15 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
   const { show } = problem;
   const refused = useCallback(() => show({ error: 'microphone' }, recordButton.current), [show]);
   const rec = useRecorder(refused);
+
+  // What the form holds now, for a save that fails after the next note has
+  // been started.
+  const holds = useRef({ text, field, place, notThere });
+  useLayoutEffect(() => {
+    holds.current = { text, field, place, notThere };
+  });
+  const unsaved = busy || !!text.trim() || !!chosen || rec.seconds !== null || !!rec.kept.length;
+  useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
 
   // Leaving for another page here would drop a recording not yet saved.
   useBlocker({
@@ -168,10 +185,20 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
     }
     // The zone it is being written in, so its time reads as it did here.
     // Written here, it is rich text (docs/RICH-TEXT.md).
-    const body: { text: string; tz: string; markup: 'rich'; uploads?: unknown; place?: Place; tags?: string[] } = {
+    const draft = store.get(draftKey(day)) ?? newDraft();
+    const body: {
+      text: string;
+      tz: string;
+      markup: 'rich';
+      draft: string;
+      uploads?: unknown;
+      place?: Place;
+      tags?: string[];
+    } = {
       text,
       tz: browserZone(),
-      markup: 'rich'
+      markup: 'rich',
+      draft
     };
     // The field's tags; the #words in the text come after them.
     const tags = field;
@@ -188,8 +215,11 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
     }
     const pending = await addPending(client, day, text);
     store.drop(key);
+    store.drop(draftKey(day));
     keepField(day, []);
     carryPlace(day, null);
+    // At once, not with the next render: a failure can come before it.
+    holds.current = { text: '', field: [], place: null, notThere: false };
     setText('');
     setField([]);
     if (pick.current) pick.current.value = '';
@@ -203,14 +233,19 @@ export function NoteForm({ day, label, placeholder, submit, initialTags = [], he
     const r = await api<{ unlocked?: Unlocked[] }>('POST', `/api/days/${day}/notes`, body);
     if (!r.ok) {
       await dropNote(client, day, pending);
-      setText(text);
-      store.set(key, text);
-      setField(tags);
-      keepField(day, tags);
-      putBack(pick.current, files);
+      // Back in the form, ahead of anything written since.
+      const since = holds.current,
+        both = [text, since.text].filter((t) => t.trim()).join('\n\n'),
+        all = mergeTags(tags, since.field);
+      setText(both);
+      store.set(key, both);
+      store.set(draftKey(day), draft);
+      setField(all);
+      keepField(day, all);
+      putBack(pick.current, [...files, ...(pick.current?.files || [])]);
       showChosen();
-      setPlace(at);
-      setNotThere(notThere);
+      setPlace(at ?? since.place);
+      setNotThere(notThere || since.notThere);
       return problem.show({ ...r.data, draft: 'kept' }, area.current);
     }
     setWon(r.data.unlocked || []);

@@ -167,7 +167,9 @@ export async function fileFeedback(
     deps.log?.({ event: 'feedback', user: owner, action: 'filed', via: filing.via, screenshots: stored.length });
     return { ok: true, item, unlocked: won.unlocked };
   } catch (error) {
-    await forget(objects, stored);
+    // An answer can be lost after the item was written. Its files go only
+    // when a read says it isn't there; an orphan beats an item without them.
+    if (stored.length && !(await store.feedbackItem(owner, id).catch(() => true))) await forget(objects, stored);
     throw error;
   }
 }

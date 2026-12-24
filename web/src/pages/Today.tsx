@@ -1,5 +1,6 @@
 // Today's number, its notes, and the form to add one.
 import { useQuery } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
 import { AppLink, Bar, Failed, Loading, useTitle } from '../components/common.tsx';
 import { VersionTap } from '../components/developer.tsx';
 import { StreakLine } from '../components/days.tsx';
@@ -33,6 +34,11 @@ export function Today() {
 
 function Day({ t, me }: { t: TodayData; me?: Me }) {
   const initialTags = useHashParams('tag');
+  // Past midnight the page turns to the new day, but a note being written
+  // stays, with its files, on the day it was started until it is saved.
+  const [writing, setWriting] = useState({ day: t.date, unsaved: false });
+  const day = writing.unsaved ? writing.day : t.date;
+  const onUnsaved = useCallback((unsaved: boolean) => setWriting({ day, unsaved }), [day]);
   const [, nm, nd] = t.next.date.split('-').map(Number);
   const on = new Date(2000, nm - 1, nd).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   return (
@@ -67,10 +73,11 @@ function Day({ t, me }: { t: TodayData; me?: Me }) {
           What changed today?
         </h2>
         <NoteForm
-          key={t.date + ':' + initialTags.join('\n')}
+          key={day + ':' + initialTags.join('\n')}
           initialTags={initialTags}
-          day={t.date}
-          label="Add to today"
+          day={day}
+          label={day === t.date ? 'Add to today' : `Add to ${dayName(day)}, the day you started this note`}
+          onUnsaved={onUnsaved}
           placeholder="A few words, a photo, a voice memo…"
           submit="Save note"
           here={!!me && me.here !== false}

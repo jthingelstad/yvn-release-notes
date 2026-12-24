@@ -8,6 +8,11 @@ Release Notes numbers itself the way it numbers you. It shipped on October 7, 20
 ## 0.0.78 · December 24
 
 - Someone else asking for sign-in emails to your address, or guessing at your code, is much less likely to use up your own tries. Each network gets a limit of its own now, so you can still sign in from yours.
+- If a note you're editing on the web changed somewhere else after you opened it, Release Notes tells you and keeps your words in the box, instead of replacing the other change.
+- Pressing **Save note** again after a dropped connection no longer keeps the note twice, and a save that fails no longer clears what you typed next.
+- A note you start before midnight stays on that day, with its files and recordings, until you save it.
+- A date added on your phone or by an assistant while you edit Upcoming as text is no longer taken for one you deleted.
+- One brief failure while the morning email is being put together no longer costs you that day's email.
 
 ## 0.0.67 · December 13
 

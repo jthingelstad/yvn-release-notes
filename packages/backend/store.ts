@@ -932,11 +932,27 @@ export class Store {
     text: string,
     at: string,
     links: Item[] | null = null,
-    tags: readonly Tag[] | null = null
+    tags: readonly Tag[] | null = null,
+    /** The note as read: refused (null) once its words or tags are others. */
+    over: Item | null = null
   ) {
     const sets = ['#t = :t', 'updated_at = :at'];
     const removes: string[] = [];
     const values: Item = { ':t': text, ':at': at };
+    const guards = ['attribute_exists(pk)'];
+    if (over)
+      for (const [name, ref] of [
+        ['#t', ':ot'],
+        ['tags', ':og'],
+        ['tag_names', ':ogn']
+      ] as const) {
+        const had = over[name === '#t' ? 'text' : name];
+        if (had === undefined) guards.push(`attribute_not_exists(${name})`);
+        else {
+          guards.push(`${name} = ${ref}`);
+          values[ref] = had;
+        }
+      }
     for (const [name, ref, value] of [
       ['links', ':l', links],
       ['tags', ':g', tags?.map((t) => t.key)],
@@ -952,7 +968,7 @@ export class Store {
         (
           await this.update(key(user, `NOTE#${day}#${id}`), {
             UpdateExpression: `SET ${sets.join(', ')}${removes.length ? ' REMOVE ' + removes.join(', ') : ''}`,
-            ConditionExpression: 'attribute_exists(pk)',
+            ConditionExpression: guards.join(' AND '),
             ExpressionAttributeNames: { '#t': 'text' },
             ExpressionAttributeValues: values,
             ReturnValues: 'ALL_NEW'

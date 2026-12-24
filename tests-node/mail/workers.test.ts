@@ -174,6 +174,50 @@ test('pre-send failure conditionally releases day and removes orphaned reply tok
   await sender.handler({}, null, f.services);
   assert.equal(f.mail.messages.length, 1);
 });
+test('a failed read after the claim gives the day back, so the retry sends it once', async () => {
+  const f = setup({ last_sent_date: '2026-10-12' }),
+    read = f.store.profile.bind(f.store);
+  f.store.profile = async (user, consistent) => {
+    if (consistent) throw Object.assign(new Error('private content'), { name: 'InternalServerError' });
+    return read(user, consistent);
+  };
+  await assert.rejects(() => sender.handler({}, null, f.services), /1 send/);
+  assert.equal((await read('u'))?.last_sent_date, '2026-10-12');
+  assert.equal(f.mail.messages.length, 0);
+  assert.ok(f.logs.some((l) => l.event === 'error' && l.error === 'InternalServerError'));
+  f.store.profile = read;
+  await sender.handler({}, null, f.services);
+  await sender.handler({}, null, f.services);
+  assert.equal(f.mail.messages.length, 1);
+});
+test('a failed write after the email has gone neither sends again nor loses its activity', async () => {
+  const f = setup();
+  f.store.setDayMessageId = async () => {
+    throw Object.assign(new Error('busy'), { name: 'TransactionCanceledException' });
+  };
+  const report = await sender.handler({}, null, f.services);
+  assert.equal((report.results as Item[])[0]?.outcome, 'sent');
+  assert.equal((await f.store.profile('u'))?.last_sent_date, day);
+  assert.ok(f.logs.some((l) => l.event === 'message-id-error'));
+  assert.ok((await f.store.activityAll('u')).some((r) => String(r.sk).includes('email.sent')));
+  await sender.handler({}, null, f.services);
+  assert.equal(f.mail.messages.length, 1);
+});
+test("one account's unusable time zone or birthday stops no one else's email", async () => {
+  const f = setup();
+  f.store.seed({ ...profile, pk: 'USER#a', email: 'zone@example.com', tz: 'Mars/Olympus' });
+  f.store.seed({ ...profile, pk: 'USER#b', email: 'born@example.com', birthday: 'unknown' });
+  await assert.rejects(() => sender.handler({}, null, f.services), /2 send/);
+  assert.deepEqual(
+    f.mail.messages.map((m) => m.to),
+    ['ada@example.com']
+  );
+});
+test('a move west across time zones never sends a day twice', async () => {
+  const f = setup({ last_sent_date: day, tz: 'Pacific/Honolulu', send_time: '01:00' });
+  await sender.handler({}, null, f.services);
+  assert.equal(f.mail.messages.length, 0);
+});
 for (const phase of ['before-day', 'ses-delivery'] as const)
   test(`deletion during ${phase} cannot resurrect sender tokens or USER rows`, async () => {
     const f = setup(),

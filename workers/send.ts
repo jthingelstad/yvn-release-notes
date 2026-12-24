@@ -482,7 +482,15 @@ export async function sendOne(
     s.log?.({ event: 'skip', user: sub.user_id, date: day, reason: 'already-claimed' });
     return { user: sub.user_id, date: day, outcome: 'already-claimed' };
   }
-  const fresh = await s.store.profile(sub.user_id, true);
+  let fresh: Item | null;
+  try {
+    fresh = await s.store.profile(sub.user_id, true);
+  } catch (e) {
+    // Give the day back, or every later try finds it claimed and it never goes.
+    s.log?.({ event: 'error', user: sub.user_id, date: day, error: errorName(e) });
+    await s.store.releaseDay(sub.user_id, day, previous);
+    throw e;
+  }
   if (!fresh || fresh.mcp_deleting || String(fresh.status ?? 'active') !== 'active') {
     try {
       await s.store.releaseDay(sub.user_id, day, previous);
@@ -557,9 +565,14 @@ export async function sendOne(
     s.log?.({ event: 'error', user: sub.user_id, date: day, error: errorName(e) });
     throw e;
   }
-  if (!(await s.store.setDayMessageId(sub.user_id, day, message, token))) {
-    await cleanup();
-    return refused();
+  try {
+    if (!(await s.store.setDayMessageId(sub.user_id, day, message, token))) {
+      await cleanup();
+      return refused();
+    }
+  } catch (e) {
+    // The email has gone: the day stays claimed, and the rest still happens.
+    s.log?.({ event: 'message-id-error', user: sub.user_id, date: day, error: errorName(e) });
   }
   // Told now, so not again; a failed write only means telling it tomorrow.
   if (earned?.keys.length)
@@ -665,9 +678,17 @@ export async function handler(
   const results: Item[] = [];
   let failed = 0;
   for (const sub of subs) {
-    const local = localNow(now, sub.tz),
-      day = local.day,
-      v = computeVersion(sub.birthday, day);
+    let local: LocalTime, v: Version;
+    try {
+      local = localNow(now, sub.tz);
+      v = computeVersion(sub.birthday, local.day);
+    } catch (e) {
+      // One account's unusable zone or birthday is its own failure, not the run's.
+      s.log?.({ event: 'error', user: sub.user_id, error: errorName(e) });
+      failed++;
+      continue;
+    }
+    const day = local.day;
     if (event.send_now) {
       if (sub.last_sent_date && sub.last_sent_date >= day) {
         s.log?.({ event: 'skip', user: sub.user_id, date: day, reason: 'already-sent' });

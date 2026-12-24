@@ -856,6 +856,28 @@ export async function writeFeedback(
   }
   throw new ToolError('busy', 'Try again shortly with exactly the same idempotency_key and arguments.');
 }
+/** The answer an exact retry's first try already has, or null. A first try
+ * can land between this one's receipt lookup and its checks: an edit then
+ * finds its own change, and an append or a day's last write its own limit. */
+async function landedAnswer(
+  context: CaptureContext,
+  family: OAuthRow,
+  name: string,
+  args: Arguments
+): Promise<OAuthRow | null> {
+  if (args.dry_run === true || typeof args.idempotency_key !== 'string') return null;
+  const receipt = await context.store.mcpGet(
+    'USER#' + String(family.user_id),
+    'CAPTURE#' + String(family.id) + '#' + digest(args.idempotency_key)
+  );
+  if (!live(receipt, context.now) || receipt.request_hash !== fingerprint({ tool: name, arguments: args })) return null;
+  const result = JSON.parse(String(receipt.result)) as OAuthRow;
+  return FEEDBACK_TOOLS.has(name)
+    ? { feedback: result, replayed: true }
+    : UPCOMING_TOOLS.has(name)
+      ? { ...result, replayed: true }
+      : { note: result, replayed: true };
+}
 export async function captureNote(
   event: unknown,
   context: CaptureContext,
@@ -889,13 +911,21 @@ export async function captureNote(
         'invalid_arguments',
         'Some text holds half a character (a lone surrogate escape); send whole characters.'
       );
-    return await (FEEDBACK_TOOLS.has(name)
-      ? writeFeedback(context, family, name, args)
-      : UPCOMING_TOOLS.has(name)
-        ? writeUpcoming(context, family, name, args, options)
-        : name === 'notes_set_place'
-          ? writePlace(context, family, name, args, options)
-          : writeCapture(context, family, name, args, options));
+    try {
+      return await (FEEDBACK_TOOLS.has(name)
+        ? writeFeedback(context, family, name, args)
+        : UPCOMING_TOOLS.has(name)
+          ? writeUpcoming(context, family, name, args, options)
+          : name === 'notes_set_place'
+            ? writePlace(context, family, name, args, options)
+            : writeCapture(context, family, name, args, options));
+    } catch (error) {
+      if (!(error instanceof ToolError) || ['duplicate_idempotency_key', 'scope_required'].includes(error.code))
+        throw error;
+      const prior = await landedAnswer(context, family, name, args);
+      if (prior) return prior;
+      throw error;
+    }
   } catch (error) {
     if (error instanceof ToolError) return { error: error.code, next_step: error.nextStep };
     failure(context.now, uid, options.log ?? bareLine, error);

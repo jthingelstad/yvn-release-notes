@@ -246,13 +246,26 @@ export function blocks<T>(parts: readonly (string | T)[]): Block<T>[] {
 /** Plain text with its bare web addresses as atoms, for the readers here that
  * have no named links to hand (search, the cut, escaping). An address ends
  * as links.ts ends it: in a rich note a closing * or _ is not part of it. */
+/** A bare address without the punctuation that follows it in a sentence. A
+ * closing bracket the address itself opened is its own, as in
+ * /wiki/Kubb_(game). In a rich note a trailing * or _ is markup. */
+export function bareAddress(found: string, rich = true): string {
+  const marks = rich ? '.,;:!?\'")]}*_' : '.,;:!?\'")]}';
+  let spare = 0;
+  for (const c of found) spare += c === ')' ? 1 : c === '(' ? -1 : 0;
+  let end = found.length;
+  while (end && marks.includes(found[end - 1]!)) {
+    if (found[end - 1] === ')' && spare-- <= 0) break;
+    end--;
+  }
+  return found.slice(0, end);
+}
 export function webParts(text: string, rich = true): (string | { url: string })[] {
-  const out: (string | { url: string })[] = [],
-    trailing = rich ? /[.,;:!?'")\]}*_]+$/u : /[.,;:!?'")\]}]+$/u;
+  const out: (string | { url: string })[] = [];
   let last = 0;
   for (const m of text.matchAll(WEB)) {
     const whole = m[0],
-      url = whole.startsWith('<') && whole.endsWith('>') ? whole : whole.replace(trailing, '');
+      url = whole.startsWith('<') && whole.endsWith('>') ? whole : bareAddress(whole, rich);
     if (!url) continue;
     if (m.index > last) out.push(text.slice(last, m.index));
     out.push({ url });

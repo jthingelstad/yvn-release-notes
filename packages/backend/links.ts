@@ -9,6 +9,7 @@ import http from 'node:http';
 import https from 'node:https';
 import ipaddr from 'ipaddr.js';
 import { Parser } from 'htmlparser2';
+import { bareAddress } from '../domain/rich.ts';
 
 export const MAX_FETCHES = 3,
   TIMEOUT = 2000,
@@ -33,16 +34,12 @@ export interface PageMeta {
 }
 export type TitleFetcher = (url: string) => PageMeta | null | Promise<PageMeta | null>;
 
-// A rich note (domain/rich.ts) may close bold or italic right after a bare
-// address, so there a trailing * or _ is markup, not the address.
-const TRAILING = /[.,;:!?'")\]}]+$/u,
-  TRAILING_RICH = /[.,;:!?'")\]}*_]+$/u;
 function matches(text: string, rich = false) {
   const out: { start: number; end: number; url: string; bracketed: boolean }[] = [];
   for (const match of text.matchAll(/<?(https?:\/\/[^\s<>"]+)>?/giu)) {
     const whole = match[0],
       bracketed = whole.startsWith('<') && whole.endsWith('>');
-    const url = bracketed ? match[1]! : match[1]!.replace(rich ? TRAILING_RICH : TRAILING, '');
+    const url = bracketed ? match[1]! : bareAddress(match[1]!, rich);
     const start = match.index + (whole.startsWith('<') && !bracketed ? 1 : 0);
     if (url) out.push({ start, end: bracketed ? match.index + whole.length : start + url.length, url, bracketed });
   }

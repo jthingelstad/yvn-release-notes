@@ -99,6 +99,15 @@ export function received(mail: SesMail): number {
   if (!Number.isFinite(n)) throw new RangeError('Invalid received time');
   return n;
 }
+// Relaxed alignment without a public-suffix list, on purpose (reviewed
+// 2026-11-08 and 2026-12-24): a parent and a child domain align, so a
+// signature from a shared suffix (d=example.co.uk's "co.uk", or a hosting
+// suffix) would count for an address under it. Decided not to add the list:
+// this runs only where the From domain publishes no DMARC policy, the write
+// still needs the reply address's 120 random bits, sent only to the
+// subscriber, and the From must be the subscriber's own address. Whoever
+// holds all that is the subscriber or already reads their mail. A dependency
+// with a bundled suffix list would buy nothing against that.
 export function aligned(domain: string, fromDomain: string): boolean {
   domain = domain.toLowerCase().replace(/\.+$/, '');
   fromDomain = fromDomain.toLowerCase().replace(/\.+$/, '');

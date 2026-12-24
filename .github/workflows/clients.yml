@@ -10,6 +10,8 @@ on:
       - 'workers/api-writes.ts'
       - 'tools/dev-server.ts'
       - 'tools/test-clients.ts'
+      - 'package.json'
+      - 'package-lock.json'
 permissions: {}
 concurrency:
   group: clients-${{ github.ref }}
@@ -26,7 +28,7 @@ jobs:
           - client: ios
             os: macos-26
             repository: jthingelstad/changelog-ios
-            revision: b20e7fea82435b72d982952f9a2f1e602910922b
+            revision: a5d5116651f081834e1660840dd81edfc42b4269
           - client: android
             os: ubuntu-latest
             repository: QuinnChrest/changelog-for-release-notes-android

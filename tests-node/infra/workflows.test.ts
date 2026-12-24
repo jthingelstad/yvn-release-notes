@@ -100,7 +100,7 @@ test('browser tests run for web/ and e2e/ changes, the e2e label or by hand, out
   assert.doesNotMatch(e2e, /\n\s+paths(-ignore)?:/);
   const changes = job(e2e, 'changes');
   assert.match(changes, /\n    permissions:\n      pull-requests: read\n    outputs:/);
-  assert.match(changes, /grep -qE '\^\(web\|e2e\)\/'/);
+  assert.match(changes, /grep -qE '\^\(web\|e2e\)\/\|\^package\(-lock\)\?\\\.json\$'/);
   const browser = job(e2e, 'e2e');
   assert.match(browser, /\n    permissions:\n      contents: read\n/);
   for (const condition of [

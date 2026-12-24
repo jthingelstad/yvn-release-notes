@@ -202,10 +202,11 @@ function html(html: string): { out: string; anchors: Record<string, string> } {
           (attrs.class ?? '').includes('yahoo_quoted') ||
           ['divRplyFwdMsg', 'appendonsend'].includes(attrs.id ?? '');
         stack.push([tag, skip]);
-        if (skip) skipped++;
         // Outlook's reply header: the email it quotes can follow the div
-        // rather than sit in it, so nothing after this is read.
-        if (attrs.id === 'divRplyFwdMsg') skipped++;
+        // rather than sit in it, so nothing after this is read. One inside
+        // mail already quoted ends with that quote.
+        if (attrs.id === 'divRplyFwdMsg' && !skipped) skipped++;
+        if (skip) skipped++;
         else if (!skip && !skipped && blocks.has(tag)) out.push('\n');
       },
       onclosetag(tag) {

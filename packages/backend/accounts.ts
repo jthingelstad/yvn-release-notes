@@ -328,6 +328,21 @@ const handleKeys = (p: Item): Key[] => [
   ...(p.calendar ? [{ pk: 'CALENDAR#' + p.calendar, sk: 'CALENDAR' }] : [])
 ];
 const handle = (value: unknown) => (value ? String(value) : null);
+/** Removes objects a few at a time. One after another, an account with a few
+ * thousand files (an import's, say) outlasts the web function's 28 seconds;
+ * the first failure still fails the deletion, once the removals in flight
+ * have settled. */
+const REMOVE_WIDTH = 16;
+async function removeAll(objects: { remove(key: string): Promise<void> }, list: string[]) {
+  const queue = [...new Set(list)];
+  let next = 0;
+  const results = await Promise.allSettled(
+    Array.from({ length: Math.min(REMOVE_WIDTH, queue.length) }, async () => {
+      while (next < queue.length) await objects.remove(queue[next++]!);
+    })
+  );
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
+}
 export async function deleteAccount(service: SessionService, b: Item): Promise<string> {
   const { uid, profile: p, session: s } = await service.account(true),
     ctx = service.context,
@@ -346,14 +361,18 @@ export async function deleteAccount(service: SessionService, b: Item): Promise<s
         ...(photoOf(i, uid) ? [photoOf(i, uid)!] : []),
         ...(String(i.export_key ?? '').startsWith(`exports/${uid}/`) ? [String(i.export_key)] : [])
       ]);
-  for (const key of files(items)) await ctx.objects.remove(key);
+  await removeAll(ctx.objects, files(items));
+  // The owner's own session goes last, with what is left after the profile:
+  // a deletion that runs out of time can then be asked for again.
+  const own = 'SESSION#' + String(s.hash),
+    rest = items.filter((i) => i.sk !== own);
   const remove: Key[] = [
     ...items
       .filter((i) => String(i.sk).startsWith('DAY#') && i.token)
       .map((i) => ({ pk: 'TOKEN#' + i.token, sk: 'TOKEN' })),
     ...handleKeys(p),
-    ...sessionsOf(items),
-    ...items.filter((i) => i.sk !== 'PROFILE').map((i) => ({ pk: String(i.pk), sk: String(i.sk) })),
+    ...sessionsOf(rest),
+    ...rest.filter((i) => i.sk !== 'PROFILE').map((i) => ({ pk: String(i.pk), sk: String(i.sk) })),
     ...(await ctx.store.loginKeys(digest(String(p.email)))),
     { pk: 'EMAIL#' + p.email, sk: 'EMAIL' }
   ];
@@ -369,7 +388,7 @@ export async function deleteAccount(service: SessionService, b: Item): Promise<s
   }
   if (!deleted) reject(409, 'busy');
   const late = await ctx.store.userItems(uid);
-  for (const key of files(late)) await ctx.objects.remove(key);
+  await removeAll(ctx.objects, files(late));
   await ctx.store.deleteKeys([
     ...late
       .filter((i) => String(i.sk).startsWith('DAY#') && i.token)
@@ -377,10 +396,13 @@ export async function deleteAccount(service: SessionService, b: Item): Promise<s
     ...sessionsOf(late),
     ...late.map((i) => ({ pk: String(i.pk), sk: String(i.sk) }))
   ]);
-  for (const key of [...items, ...late].flatMap((i) => thumbKeys(i, uid))) await ctx.objects.remove(key);
+  await removeAll(
+    ctx.objects,
+    [...items, ...late].flatMap((i) => thumbKeys(i, uid))
+  );
   // A file may have been staged while its last table proof was in flight.
   for (const prefix of [`media/${uid}/`, `exports/${uid}/`])
-    for (const key of await ctx.objects.list(prefix)) await ctx.objects.remove(key);
+    await removeAll(ctx.objects, await ctx.objects.list(prefix));
   await ctx.store.deleteSession(String(s.hash));
   await service.tally('deletes');
   service.log({ event: 'account-deleted', user: uid, items: items.length + late.length });

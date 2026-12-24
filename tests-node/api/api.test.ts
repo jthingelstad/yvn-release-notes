@@ -527,6 +527,44 @@ test('an account writes WEB_NOTES_A_DAY notes a UTC day on the web; past that no
   assert.equal((await s.call('POST', '/api/days/2026-10-13/notes', { text: 'Tomorrow' })).r.status, 201);
 });
 
+test('a deletion that fails part way keeps the owner signed in, and asking again finishes it', async () => {
+  const s = await setup(),
+    code = (token: string, digits: string) =>
+      s.store.putLogin(
+        auth.digest(token.repeat(43)),
+        'ada@example.com',
+        auth.digest('ada@example.com'),
+        auth.digest(digits),
+        now,
+        900,
+        'delete'
+      );
+  for (let n = 0; n < 40; n++) {
+    await s.store.putNote('u', '2026-10-07', 'm' + n, { text: 'Private', raw_key: 'raw/fictional-' + n });
+    await s.objects.put('raw/fictional-' + n, Buffer.from('fixture'), { type: 'text/plain' });
+  }
+  // One email's removal fails once, while the rows and the profile are still there.
+  const remove = s.objects.remove.bind(s.objects);
+  let failed = false;
+  s.objects.remove = async (key: string, version?: string) => {
+    if (key === 'raw/fictional-7' && !failed) {
+      failed = true;
+      throw new Error('storage');
+    }
+    return remove(key, version);
+  };
+  await code('d', '222222');
+  assert.equal((await s.call('DELETE', '/api/me', { code: '222222' })).r.status, 503);
+  assert.ok(failed);
+  assert.deepEqual(await s.objects.list('raw/'), ['raw/fictional-7'], 'the removals in flight finished');
+  assert.ok(await s.store.profile('u'));
+  assert.ok(await s.store.getSession(auth.digest(s.token)), 'the session that asked is still there');
+  await code('e', '333333');
+  assert.equal((await s.call('DELETE', '/api/me', { code: '333333' })).r.status, 200);
+  assert.deepEqual(await s.objects.list('raw/'), []);
+  assert.equal(await s.store.profile('u'), null);
+  assert.equal(await s.store.getSession(auth.digest(s.token)), null);
+});
 test('a deleting account blocks ordinary writes but an existing live owner session can finish confirmed deletion', async () => {
   const s = await setup();
   s.store.seed({ ...profile, mcp_deleting: true });

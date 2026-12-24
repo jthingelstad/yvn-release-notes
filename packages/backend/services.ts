@@ -1,5 +1,6 @@
 /** Runtime boundaries shared by HTTP and event workers. Inputs are private;
  * implementations never log mail, object keys, coordinates or payloads. */
+import { DynamoDBServiceException } from '@aws-sdk/client-dynamodb';
 export interface StoredObject {
   body: Buffer;
   size: number;
@@ -48,10 +49,12 @@ export type Log = (fields: Record<string, string | number | boolean>) => void;
 export const safeLog: Log = (fields) => process.stdout.write(`${JSON.stringify(fields)}\n`);
 const LABEL = /^[A-Za-z0-9_.:-]{1,80}$/;
 /** What failed, never what it was working on: the error's class and code, an
- * AWS status and transaction cancellation codes. A message is kept only for an
- * AWS ValidationException, which describes the request's shape (it named the
- * bare reserved word `owner` on 2026-10-16); any other message may carry
- * content or a provider's words and is dropped. */
+ * AWS status and transaction cancellation codes. A message is kept only for
+ * DynamoDB's own ValidationException, which describes the request's shape (it
+ * named the bare reserved word `owner` on 2026-10-16); any other message may
+ * carry content or a provider's words and is dropped. Another service's
+ * ValidationException can quote the value it refused, and Amazon Location's
+ * values are coordinates. */
 export function errorFields(error: unknown): Record<string, string | number> {
   if (!(error instanceof Error)) return { error: typeof error };
   const e = error as Error & {
@@ -64,7 +67,8 @@ export function errorFields(error: unknown): Record<string, string | number> {
     out.error_code = String(e.code);
   if (e.$metadata && typeof e.$metadata === 'object') {
     if (typeof e.$metadata.httpStatusCode === 'number') out.error_status = e.$metadata.httpStatusCode;
-    if (e.name === 'ValidationException') out.error_message = e.message.slice(0, 300);
+    if (e.name === 'ValidationException' && error instanceof DynamoDBServiceException)
+      out.error_message = e.message.slice(0, 300);
   }
   if (Array.isArray(e.CancellationReasons))
     out.error_reasons = e.CancellationReasons.map((r) =>

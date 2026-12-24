@@ -356,6 +356,9 @@ export async function deleteAccount(service: SessionService, b: Item, viewer: st
     files = (rows: Item[]) =>
       rows.flatMap((i) => [
         ...(String(i.raw_key ?? '').startsWith('raw/') ? [String(i.raw_key)] : []),
+        // An email that made no note has only its mail row (workers/inbound.ts):
+        // refused, its original waits 30 days; failed, it has no end at all.
+        ...(i.kind === 'mail' && /^[0-9A-Za-z]+$/.test(String(i.message ?? '')) ? [`raw/${String(i.message)}`] : []),
         ...keys(i, uid),
         // The profile photo (profile-photo.ts), on PROFILE.
         ...(photoOf(i, uid) ? [photoOf(i, uid)!] : []),

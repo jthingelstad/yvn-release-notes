@@ -182,32 +182,43 @@ function decodePayload(body: Buffer, encoding: string): Buffer {
 }
 const blocks = new Set(['p', 'div', 'br', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'hr']);
 const skipTags = new Set(['script', 'style', 'head', 'title', 'blockquote']);
-function html(html: string): { out: string; anchors: Record<string, string> } {
+/** `whole` keeps the mail that `html` otherwise leaves out as quoted, with a
+ * `>` before each line of a blockquote, as a plain part has it. */
+function html(html: string, whole = false): { out: string; anchors: Record<string, string> } {
   const out: string[] = [],
     stack: [string, boolean][] = [],
     open: [number, string][] = [],
     anchors: Record<string, string> = {};
-  let skipped = 0;
+  let skipped = 0,
+    quotes = 0,
+    pre = 0;
+  const newline = () => out.push(`\n${'>'.repeat(quotes)}${quotes ? ' ' : ''}`);
   const parser = new Parser(
     {
       onopentag(tag, attrs) {
         if (tag === 'a' && !skipped) open.push([out.length, pythonTrim(attrs.href ?? '')]);
         if (['br', 'hr', 'img', 'meta', 'link', 'input'].includes(tag)) {
-          if (!skipped && blocks.has(tag)) out.push('\n');
+          if (!skipped && blocks.has(tag)) newline();
           return;
         }
-        const skip =
-          skipTags.has(tag) ||
-          (attrs.class ?? '').includes('gmail_quote') ||
-          (attrs.class ?? '').includes('yahoo_quoted') ||
-          ['divRplyFwdMsg', 'appendonsend'].includes(attrs.id ?? '');
+        const skip = whole
+          ? skipTags.has(tag) && tag !== 'blockquote'
+          : skipTags.has(tag) ||
+            (attrs.class ?? '').includes('gmail_quote') ||
+            (attrs.class ?? '').includes('yahoo_quoted') ||
+            ['divRplyFwdMsg', 'appendonsend'].includes(attrs.id ?? '');
         stack.push([tag, skip]);
+        if (whole && tag === 'blockquote') {
+          quotes++;
+          if (!skipped) newline();
+        }
+        if (tag === 'pre') pre++;
         // Outlook's reply header: the email it quotes can follow the div
         // rather than sit in it, so nothing after this is read. One inside
         // mail already quoted ends with that quote.
-        if (attrs.id === 'divRplyFwdMsg' && !skipped) skipped++;
+        if (!whole && attrs.id === 'divRplyFwdMsg' && !skipped) skipped++;
         if (skip) skipped++;
-        else if (!skip && !skipped && blocks.has(tag)) out.push('\n');
+        else if (!skip && !skipped && blocks.has(tag)) newline();
       },
       onclosetag(tag) {
         if (tag === 'a' && open.length && !skipped) {
@@ -217,7 +228,8 @@ function html(html: string): { out: string; anchors: Record<string, string> } {
                 .slice(start)
                 .join('')
                 .replace(/\u00a0/g, ' ')
-                .replace(/\s+/g, ' ')
+                .replace(whole ? /\n>+ |\s+/g : /\s+/g, ' ')
+                .replace(/ {2,}/g, ' ')
             );
           if (/^https?:\/\//i.test(href) && words && !/^https?:\/\//i.test(words)) {
             anchors[href] ??= words;
@@ -229,12 +241,21 @@ function html(html: string): { out: string; anchors: Record<string, string> } {
         while (stack.length) {
           const [was, skip] = stack.pop()!;
           if (skip) skipped--;
+          if (was === 'pre') pre--;
+          if (whole && was === 'blockquote') {
+            quotes--;
+            if (!skipped) newline();
+          }
           if (was === tag) break;
         }
-        if (!skipped && blocks.has(tag)) out.push('\n');
+        if (!skipped && blocks.has(tag)) newline();
       },
       ontext(text) {
-        if (!skipped) out.push(text);
+        // A line break in the source is only a space, but for a <pre>.
+        if (!skipped)
+          out.push(
+            whole ? (pre ? text.replace(/\r?\n/g, `\n${'>'.repeat(quotes)}`) : text.replace(/\s+/g, ' ')) : text
+          );
       }
     },
     { decodeEntities: true, recognizeSelfClosing: true }
@@ -242,17 +263,18 @@ function html(html: string): { out: string; anchors: Record<string, string> } {
   parser.end(html);
   return { out: out.join(''), anchors };
 }
-export function htmlToText(source: string): string {
+export function htmlToText(source: string, whole = false): string {
   return pythonTrim(
-    html(source)
+    html(source, whole)
       .out.replace(/\u00a0/g, ' ')
       .split('\n')
       .map((line) => pythonTrim(line.replace(/[ \t]+/g, ' ')))
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
+      .replace(/(\n>+)(?:\1(?=\n))+/g, '$1')
   );
 }
-export function bodyText(part: MimePart): string {
+export function bodyText(part: MimePart, whole = false): string {
   function text(p: MimePart): string {
     if (p.parts.length) {
       if (p.type === 'multipart/alternative')
@@ -268,7 +290,7 @@ export function bodyText(part: MimePart): string {
         .join('\n');
     }
     if (p.disposition === 'attachment') return '';
-    return p.type === 'text/plain' ? p.text : p.type === 'text/html' ? htmlToText(p.text) : '';
+    return p.type === 'text/plain' ? p.text : p.type === 'text/html' ? htmlToText(p.text, whole) : '';
   }
   return pythonTrim(text(part));
 }
@@ -284,9 +306,19 @@ function belowQuote(text: string): string {
     last = lines.findLastIndex((l) => pythonTrim(l).startsWith('>'));
   return last >= 0 && !pythonTrim(lines[last + 1] ?? '') ? lines.slice(last + 1).join('\n') : '';
 }
+/** Whether a reply's "On <day>, <someone> wrote:" starts at this line. */
+function attribution(lines: string[], i: number): boolean {
+  if (!/^On\b.+/i.test(pythonTrim(lines[i]!))) return false;
+  let joined = '';
+  for (const next of lines.slice(i, i + 4)) {
+    joined = pythonTrim(`${joined} ${pythonTrim(next)}`);
+    if (/\bwrote:\s*$/i.test(joined)) break;
+  }
+  return /\bwrote:\s*$/i.test(joined) && codePointLength(joined) < 400;
+}
 function ownWords(text: string): string {
-  let lines = text.replace(/\r\n|\r/g, '\n').split('\n'),
-    cut = lines.length;
+  const lines = text.replace(/\r\n|\r/g, '\n').split('\n');
+  let cut = lines.length;
   for (const [i, line] of lines.entries()) {
     const s = pythonTrim(line);
     if (
@@ -298,19 +330,15 @@ function ownWords(text: string): string {
       cut = i;
       break;
     }
-    if (/^On\b.+/i.test(s)) {
-      let joined = '';
-      for (const next of lines.slice(i, i + 4)) {
-        joined = pythonTrim(`${joined} ${pythonTrim(next)}`);
-        if (/\bwrote:\s*$/i.test(joined)) break;
-      }
-      if (/\bwrote:\s*$/i.test(joined) && codePointLength(joined) < 400) {
-        cut = i;
-        break;
-      }
+    if (attribution(lines, i)) {
+      cut = i;
+      break;
     }
   }
-  lines = lines.slice(0, cut);
+  return unsigned(lines.slice(0, cut));
+}
+/** Lines without a signature, "Sent from my iPhone" or blank ends. */
+function unsigned(lines: string[]): string {
   const sig = lines.findIndex((l) => l === '-- ' || l === '--');
   if (sig >= 0) lines = lines.slice(0, sig);
   const mobile =
@@ -320,14 +348,108 @@ function ownWords(text: string): string {
   return lines.map(pythonRstrip).join('\n');
 }
 export const noteText = (part: MimePart): string => stripReply(bodyText(part));
+
+// Forwarded mail (Jamie, 2026-12-24: "Approved: file the words of forwarded
+// emails as the note in yvn-release-notes"). A forward and a reply both
+// carry another email below what was typed. These lines say it is a forward:
+// Gmail, Yahoo, Proton and Thunderbird, then Apple Mail.
+const FORWARDED = /^\*?(?:-{2,}\s*Forwarded message\s*-{2,}|Begin forwarded message:)\*?$/i,
+  // Outlook and Fastmail head both the same way, so the subject decides.
+  ORIGINAL = /^(?:-{2,}\s*Original Message\s*-{2,}|_{10,}|-{10,})$/i,
+  FORWARD_SUBJECT = /^\s*(?:fwd?|fw)\s*:/i,
+  HEADER = /^\*?(From|Date|Sent|To|Cc|Bcc|Subject|Reply-To):\*?(?:\s+(.*))?$/i;
+export interface Forward {
+  /** What was typed above the forwarded email. */
+  typed: string;
+  /** Who wrote it: their name, or else their address ('' when it isn't said). */
+  from: string;
+  address: string;
+  /** Every word of it, whatever it quotes in turn included. */
+  words: string;
+}
+const blank = (line: string | undefined) => !pythonTrim(line ?? '');
+/** The lines below a forward's heading, out of the quote some mail apps put
+ * them in. */
+function unquoted(lines: string[]): string[] {
+  const first = lines.find((l) => !blank(l));
+  return first && pythonTrim(first).startsWith('>') ? lines.map((l) => l.replace(/^\s*> ?/, '')) : lines;
+}
+/** The email forwarded in a message, or null when it forwards none. */
+export function forwarded(part: MimePart, subject = ''): Forward | null {
+  const lines = bodyText(part, true)
+      .replace(/\r\n|\r/g, '\n')
+      .split('\n'),
+    named = FORWARD_SUBJECT.test(subject);
+  // From: with another header close below, past blank lines, starts an email.
+  const headed = (i: number) => {
+    const near = lines.slice(i).filter((l) => !blank(l));
+    return /^\*?From:/i.test(pythonTrim(near[0] ?? '')) && near.slice(1, 4).some((l) => HEADER.test(pythonTrim(l)));
+  };
+  let at = -1,
+    below = 0;
+  for (const [i, line] of lines.entries()) {
+    const s = pythonTrim(line);
+    if (FORWARDED.test(s)) [at, below] = [i, i + 1];
+    else if (named && ORIGINAL.test(s) && headed(i + 1)) [at, below] = [i, i + 1];
+    else if (named && /^\*?From:/i.test(s) && headed(i)) [at, below] = [i, i];
+    // Quoted mail comes first: this is a reply, whatever that mail holds.
+    else if (s.startsWith('>') || (/^\*?From:/i.test(s) && headed(i)) || attribution(lines, i)) return null;
+    if (at >= 0) break;
+  }
+  if (at < 0) return null;
+  const rest = unquoted(lines.slice(below)),
+    headers = new Map<string, string>();
+  let i = 0;
+  for (;;) {
+    let next = i;
+    while (next < rest.length && blank(rest[next])) next++;
+    const found = HEADER.exec(pythonTrim(rest[next] ?? '')),
+      name = found?.[1]!.toLowerCase().replace('sent', 'date');
+    if (!found || headers.has(name!)) break;
+    let value = found[2] ?? '';
+    i = next + 1;
+    // The rest of a header the mail app wrapped: another header follows it
+    // before a blank line, or it carries on a list of addresses.
+    while (!blank(rest[i]) && !HEADER.test(pythonTrim(rest[i]!))) {
+      const end = rest.findIndex((l, n) => n >= i && blank(l)),
+        more = rest.slice(i, end < 0 ? undefined : end).some((l) => HEADER.test(pythonTrim(l)));
+      if (!more && !value.trimEnd().endsWith(',') && !/^<\S+@\S+>,?$/.test(pythonTrim(rest[i]!))) break;
+      value += ` ${pythonTrim(rest[i]!)}`;
+      i++;
+    }
+    headers.set(name!, value);
+  }
+  const from = headers.get('from') ?? '',
+    address = /[^\s<>[\]:"'()]+@[^\s<>[\]"'()]+/.exec(from)?.[0] ?? '',
+    who = pythonTrim(
+      from
+        .replace(/\s*(?:<[^>]*>|\[mailto:[^\]]*\])\s*/gi, ' ')
+        .replace(/["*]/g, '')
+        .replace(/\s+/g, ' ')
+    ),
+    body = unquoted(rest.slice(i));
+  while (body.length && blank(body[0])) body.shift();
+  return {
+    typed: unsigned(lines.slice(0, at)),
+    from: who || address,
+    address: address.toLowerCase(),
+    words: pythonRstrip(body.map(pythonRstrip).join('\n'))
+  };
+}
+/** A forward as the note keeps it: what was typed, then the forwarded words
+ * under a line that says whose they are. */
+export function forwardText(f: Forward): string {
+  const label = f.from ? `Forwarded from ${f.from}:` : 'Forwarded email:';
+  return [f.typed, f.words && `${label}\n\n${f.words}`].filter(Boolean).join('\n\n');
+}
 export function leaves(part: MimePart): MimePart[] {
   return part.parts.length ? part.parts.flatMap(leaves) : [part];
 }
-export function anchors(part: MimePart): Record<string, string> {
+export function anchors(part: MimePart, whole = false): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of leaves(part))
     if (p.type === 'text/html' && p.disposition !== 'attachment')
-      for (const [url, words] of Object.entries(html(p.text).anchors)) out[url] ??= words;
+      for (const [url, words] of Object.entries(html(p.text, whole).anchors)) out[url] ??= words;
   return out;
 }
 /** The daily email's own inline photos, as workers/send.ts names them: a

@@ -70,7 +70,14 @@ function namedIn(text: string, title: string, url: string): boolean {
 }
 export async function collect(
   text: string,
-  options: { named?: Record<string, string>; keep?: Link[]; fetch?: TitleFetcher; rich?: boolean } = {}
+  options: {
+    named?: Record<string, string>;
+    keep?: Link[];
+    fetch?: TitleFetcher;
+    rich?: boolean;
+    /** Addresses to keep without opening the page, now or at an edit. */
+    unopened?: ReadonlySet<string>;
+  } = {}
 ): Promise<Link[]> {
   const old = new Map((options.keep ?? []).map((l) => [l.url, l])),
     out: Link[] = [];
@@ -80,6 +87,7 @@ export async function collect(
       was = old.get(url);
     if (namedIn(text, title, url)) out.push({ url, title, named: true });
     else if (was && !(was.named && !namedIn(text, was.title ?? '', url))) out.push(was);
+    else if (options.unopened?.has(url)) out.push({ url });
     else if (fetched++ < MAX_FETCHES) {
       try {
         const meta = await (options.fetch ?? fetchTitle)(url);

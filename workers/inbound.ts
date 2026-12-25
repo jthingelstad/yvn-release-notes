@@ -13,7 +13,7 @@ import type { Store, Subscriber, Item } from '../packages/backend/store.ts';
 import * as media from '../packages/backend/media.ts';
 import { UPLOAD_BYTES_A_DAY, UPLOADS_A_DAY } from '../packages/backend/uploads.ts';
 import type { Objects, Mail, Log } from '../packages/backend/services.ts';
-import { collect, type TitleFetcher } from '../packages/backend/links.ts';
+import { collect, urls, type TitleFetcher } from '../packages/backend/links.ts';
 import { tagFields, textTags } from '../packages/domain/tags.ts';
 import { MAX_NOTE, noteWords } from '../packages/domain/notes.ts';
 import { localDay, addDays } from '../packages/domain/dates.ts';
@@ -27,6 +27,9 @@ import {
   parseMessage,
   addresses,
   noteText,
+  forwarded,
+  forwardText,
+  type MimePart,
   attachments,
   anchors,
   MAX_RAW_BYTES,
@@ -34,7 +37,7 @@ import {
   fileParts
 } from '../packages/mail/parse.ts';
 import { lateMessage, messageId, noticeMessage, type NoticeReason } from '../packages/mail/compose.ts';
-export const PARSER_VERSION = 4,
+export const PARSER_VERSION = 5,
   REPLY_WINDOW = 72 * 3600,
   LATE_NOTICES_A_DAY = 3,
   NOTICES_A_DAY = 3,
@@ -227,9 +230,22 @@ export async function lateNotice(
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'Error';
 }
-async function words(raw: Buffer): Promise<string> {
+/** A message's words for its note: a reply's own, or a forwarded email's under
+ * whose they are, below anything typed above it. `typed` is the owner's part.
+ * Our own mail forwarded back is only what was typed, as in a reply. */
+function written(msg: MimePart, mail: SesMail, s: InboundServices): { text: string; typed: string; whole: boolean } {
+  const forward = forwarded(msg, mail.commonHeaders?.subject),
+    ours = forward?.address === s.fromAddress.toLowerCase(),
+    text = !forward ? noteText(msg) : ours ? forward.typed : forwardText(forward);
+  return {
+    text: codePointSlice(noteWords(text), 0, MAX_NOTE),
+    typed: forward ? forward.typed : text,
+    whole: Boolean(forward && !ours)
+  };
+}
+async function words(raw: Buffer, mail: SesMail, s: InboundServices): Promise<string> {
   try {
-    return codePointSlice(noteText(await parseMessage(raw)), 0, MAX_NOTE);
+    return written(await parseMessage(raw), mail, s).text;
   } catch {
     return '';
   }
@@ -314,19 +330,27 @@ export async function file(
   if (automatic(head)) return ignored('auto-reply');
   if (!standing && received(mail) > deadline(tok)) {
     await lateNotice(s, sub, token, tok, head, received(mail));
-    seen.text = await words(raw);
+    seen.text = await words(raw, mail, s);
     return ignored('expired');
   }
   let text: string,
     files: ReturnType<typeof attachments>,
     named: Record<string, string>,
+    unopened = new Set<string>(),
     photos: ReturnType<typeof media.found>;
   const cameFrom: number[] = [];
   try {
     const msg = await parseMessage(raw);
-    text = seen.text = codePointSlice(noteWords(noteText(msg)), 0, MAX_NOTE);
+    const own = written(msg, mail, s);
+    text = seen.text = own.text;
     files = attachments(msg);
-    named = text ? anchors(msg) : {};
+    named = text ? anchors(msg, own.whole) : {};
+    // Opening a link from someone else's email can act on it (unsubscribe,
+    // confirm, sign in), so only the owner's own links are read for a title.
+    if (own.whole) {
+      const typed = new Set(urls(own.typed));
+      unopened = new Set(urls(text).filter((url) => !typed.has(url)));
+    }
     const refused: number[] = [];
     photos = media.found(
       fileParts(msg).map((p) => ({ type: p.type, filename: p.filename, data: p.content })),
@@ -368,7 +392,7 @@ export async function file(
   }
   const day = seen.day!,
     version = seen.version!,
-    found = text ? await collect(text, { named, fetch: s.titleFetch }) : [],
+    found = text ? await collect(text, { named, fetch: s.titleFetch, unopened }) : [],
     kept = await media.storeFiles(
       {
         ...s.objects,

@@ -22,6 +22,8 @@ export interface Link {
   title?: string;
   site?: string;
   named?: boolean;
+  /** Came in someone else's email: its page is never opened, even at an edit. */
+  unopened?: boolean;
 }
 export interface LinkPart {
   url: string;
@@ -75,7 +77,7 @@ export async function collect(
     keep?: Link[];
     fetch?: TitleFetcher;
     rich?: boolean;
-    /** Addresses to keep without opening the page, now or at an edit. */
+    /** Addresses whose page is never opened, remembered on the link. */
     unopened?: ReadonlySet<string>;
   } = {}
 ): Promise<Link[]> {
@@ -84,10 +86,11 @@ export async function collect(
   let fetched = 0;
   for (const url of urls(text, options.rich)) {
     const title = clean(options.named?.[url] ?? '', MAX_TITLE),
-      was = old.get(url);
-    if (namedIn(text, title, url)) out.push({ url, title, named: true });
+      was = old.get(url),
+      unopened = options.unopened?.has(url) || was?.unopened ? { unopened: true } : null;
+    if (namedIn(text, title, url)) out.push({ url, title, named: true, ...unopened });
     else if (was && !(was.named && !namedIn(text, was.title ?? '', url))) out.push(was);
-    else if (options.unopened?.has(url)) out.push({ url });
+    else if (unopened) out.push({ url, ...unopened });
     else if (fetched++ < MAX_FETCHES) {
       try {
         const meta = await (options.fetch ?? fetchTitle)(url);

@@ -548,9 +548,20 @@ test("a forwarded email's words are the note, and only the owner's own links are
   assert.deepEqual(opened, ['https://example.com/mine']);
   assert.deepEqual(n.links, [
     { url: 'https://example.com/mine', title: 'A page', site: 'example.com' },
-    { url: 'https://example.org/unsubscribe?u=1' }
+    { url: 'https://example.org/unsubscribe?u=1', unopened: true }
   ]);
-  // Nor does an edit open it later.
+  // Nor does an edit open it later, whether or not the email named it and
+  // whatever the edit calls it.
+  const url = 'https://example.org/confirm',
+    named = await collect(`Confirm <${url}>`, {
+      named: { [url]: 'Confirm' },
+      unopened: new Set([url]),
+      fetch: titleFetch
+    });
+  assert.deepEqual(named, [{ url, title: 'Confirm', named: true, unopened: true }]);
+  const renamed = await collect(`Yes <${url}>`, { keep: named, fetch: titleFetch });
+  assert.deepEqual(renamed, [{ url, unopened: true }]);
+  assert.deepEqual(await collect(`Again ${url}`, { keep: renamed, fetch: titleFetch }), renamed);
   await collect(`Six. ${String(n.text)}`, { keep: n.links as Link[], fetch: titleFetch });
   assert.deepEqual(opened, ['https://example.com/mine']);
   assert.ok(!JSON.stringify(f.logs).includes('Sam Lee'));

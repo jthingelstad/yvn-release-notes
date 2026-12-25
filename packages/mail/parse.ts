@@ -399,10 +399,16 @@ export function forwarded(part: MimePart, subject = ''): Forward | null {
   if (at < 0) return null;
   const rest = unquoted(lines.slice(below)),
     headers = new Map<string, string>();
-  let i = 0;
+  let i = 0,
+    together = false;
   for (;;) {
     let next = i;
     while (next < rest.length && blank(rest[next])) next++;
+    // Headers on lines of their own end at the first blank line. Apple Mail's
+    // HTML puts one between each, so there they end once the four every email
+    // has are read. What follows is the email's, even when it reads like one.
+    if (next > i && (together || ['from', 'date', 'subject', 'to'].every((h) => headers.has(h)))) break;
+    together ||= headers.size > 0 && next === i;
     const found = HEADER.exec(pythonTrim(rest[next] ?? '')),
       name = found?.[1]!.toLowerCase().replace('sent', 'date');
     if (!found || headers.has(name!)) break;

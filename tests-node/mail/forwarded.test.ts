@@ -103,6 +103,11 @@ test("a forward's headers are read however they are wrapped, and the words below
     'From: "Lee, Sam" <Sam@Example.org>\nDate: Thursday\nSubject: A long subject that the mail app\nwrapped\nTo: Ada <ada@example.com>, Kit <kit@example.org>,\nJo <jo@example.org>\n\nDate: Saturday\nTo: the lake'
   );
   assert.deepEqual([f.from, f.address, f.words], ['Lee, Sam', 'sam@example.org', 'Date: Saturday\nTo: the lake']);
+  f = await said(HEAD + '\nCc: Kit <kit@example.org>\n\nReply-To: nobody\n\nBring a coat.');
+  assert.equal(f.words, 'Cc: Kit <kit@example.org>\n\nReply-To: nobody\n\nBring a coat.');
+  // Headers with a blank line between them, as Apple Mail's HTML reads.
+  f = await said(HEAD.replace(/\n/g, '\n\n') + 'Cc: the whole family\n\nBring a coat.');
+  assert.deepEqual([f.from, f.words], ['Sam Lee', 'Cc: the whole family\n\nBring a coat.']);
   f = await said('From: <sam@example.org>\nDate: Thursday\n\nHello');
   assert.equal(p.forwardText(f), 'Forwarded from sam@example.org:\n\nHello');
   // Headers in another language stay, as words.

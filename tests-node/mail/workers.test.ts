@@ -1,3 +1,4 @@
+import { collect, type Link } from '../../packages/backend/links.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -521,11 +522,48 @@ test('inbound reply stays on original day, truncates by code point and retry is 
   const notes = await f.store.dayNotes('u', '2026-10-11');
   assert.equal(notes.length, 1);
   assert.equal(notes[0]?.version, '5.4.220');
-  assert.equal(notes[0]?.parser_version, 4);
+  assert.equal(notes[0]?.parser_version, 5);
   assert.deepEqual(notes[0]?.tags, ['made']);
   assert.equal(f.objects.versions.get('raw/synthetic-id')?.at(-1)?.tags.outcome, 'note');
   assert.equal(f.logs.at(-1)?.duplicate, true);
   assert.ok(!JSON.stringify(f.logs).includes('little thing'));
+});
+test("a forwarded email's words are the note, and only the owner's own links are opened", async () => {
+  const head = 'From: Sam Lee <sam@example.org>\r\nDate: Thursday\r\nSubject: Dinner\r\nTo: ada@example.com\r\n\r\n',
+    f = await replyFixture(
+      'From: ada@example.com\r\nSubject: Fwd: Dinner\r\n\r\nFor https://example.com/mine #family\r\n\r\n' +
+        `---------- Forwarded message ---------\r\n${head}Dinner is at six.\r\nhttps://example.org/unsubscribe?u=1`
+    ),
+    opened: string[] = [];
+  const titleFetch = async (url: string) => {
+    opened.push(url);
+    return { title: 'A page', site: 'example.com' };
+  };
+  await inbound.process(ses({ subject: 'Fwd: Dinner' }), { ...f.services, titleFetch });
+  const n = (await f.store.dayNotes('u', '2026-10-11'))[0]!;
+  assert.equal(
+    n.text,
+    'For https://example.com/mine #family\n\nForwarded from Sam Lee:\n\nDinner is at six.\nhttps://example.org/unsubscribe?u=1'
+  );
+  assert.deepEqual(opened, ['https://example.com/mine']);
+  assert.deepEqual(n.links, [
+    { url: 'https://example.com/mine', title: 'A page', site: 'example.com' },
+    { url: 'https://example.org/unsubscribe?u=1' }
+  ]);
+  // Nor does an edit open it later.
+  await collect(`Six. ${String(n.text)}`, { keep: n.links as Link[], fetch: titleFetch });
+  assert.deepEqual(opened, ['https://example.com/mine']);
+  assert.ok(!JSON.stringify(f.logs).includes('Sam Lee'));
+});
+test('the daily email forwarded back files only what was typed above it', async () => {
+  const f = await replyFixture(
+    'From: ada@example.com\r\n\r\nWe walked.\r\n\r\n---------- Forwarded message ---------\r\n' +
+      "From: Release Notes <notes@example.com>\r\nDate: Thursday\r\nSubject: You're 5.4.220 today\r\n\r\nYesterday: old words #old"
+  );
+  await inbound.process(ses({ subject: "Fwd: You're 5.4.220 today" }), f.services);
+  const n = (await f.store.dayNotes('u', '2026-10-11'))[0]!;
+  assert.equal(n.text, 'We walked.');
+  assert.deepEqual(n.tags ?? [], []);
 });
 test('an emailed note loses control characters as every channel’s does', async () => {
   const esc = String.fromCodePoint(0x1b),

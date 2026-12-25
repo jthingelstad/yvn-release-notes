@@ -16,6 +16,10 @@ Reply as often as you like. Each reply is its own note, and together they are th
 - **Tags**: write a hashtag anywhere, like #maine-2016, and the note has that tag.
 - **Links**: a link shows by the name of the page it points to.
 
+## Forwarding an email
+
+Forward an email to your address in Settings and its words become the note, under a line that says who wrote them. Anything you type above it comes first. Release Notes never opens the links inside it.
+
 ## Which day it counts for
 
 A reply belongs to the day of the email it answers, not the day it arrives: a Thursday reply to Tuesday's email is Tuesday's note, and it mends Tuesday's place in your streak.

@@ -274,6 +274,15 @@ Where things are (each module's design comment has its contract):
 - **Raw mail is the source of truth.** Every filed reply stays whole in S3
   (`raw/`, `outcome=note`, kept indefinitely); never expire those. Ignored
   mail (`outcome=ignored`) expires in 30 days.
+- **A forwarded email's words are the note** (Jamie, 2026-12-24:
+  "Approved: file the words of forwarded emails as the note in
+  yvn-release-notes"), whole, under "Forwarded from <name>:" and below
+  anything typed above (`parse.forwarded`). Outlook and Fastmail head a
+  reply and a forward the same way, so there the subject's "Fwd:" decides.
+  Its links are named by the email alone and never opened, at filing or at
+  an edit (`collect`'s `unopened`): opening someone else's link can
+  unsubscribe, confirm or sign in. Our own mail forwarded back files only
+  what was typed.
 - **Automatic replies are not notes** (Auto-Submitted, X-Autoreply,
   Precedence bulk and the rest), nor is mail with more than one From. A note
   is at most 20,000 characters (`notes.MAX_NOTE`), emailed or typed, and

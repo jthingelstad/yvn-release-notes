@@ -16,6 +16,7 @@ Release Notes numbers itself the way it numbers you. It shipped on October 7, 20
 - An assistant connected to your account stays connected when you change what it may do just as it renews its access. An app or assistant that saves the same thing twice at once hears that it was saved.
 - A web address that ends in a bracket, as many Wikipedia pages do, opens the right page.
 - Words you type under the quoted email become a note when there are none above it. They used to be left out without a word. Replies from some mail apps that send no plain text now keep their words too, and leave the quoted email out.
+- Forward an email to Release Notes and its words become the note, under a line that says who wrote them. Anything you type above it comes first. Only what you typed used to be kept.
 - When you change your email's time or your city and today's email won't come because of it, Settings says **Starts tomorrow**.
 - Deleting your account also removes the original of any email that never became a note, such as one Release Notes turned away.
 

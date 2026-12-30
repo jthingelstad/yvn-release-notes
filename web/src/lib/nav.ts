@@ -37,7 +37,7 @@ export function useMe() {
   useEffect(() => {
     if (isNew) go(home(true));
     else if (signedOut) {
-      store.set('rn-back', location.pathname + location.search);
+      store.set('rn-back', location.pathname + location.search + location.hash);
       go('/#sign-in');
     }
   }, [isNew, signedOut, go]);

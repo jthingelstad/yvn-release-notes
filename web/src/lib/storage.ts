@@ -59,6 +59,15 @@ export const pendingBirthday = {
   drop: () => local.drop('rn-birthday')
 };
 
+// Whether this tab is on its way to an app's sign-in (/connect/ with `app=1`,
+// packages/backend/oauth.ts). The page is then inside the app's own sheet, so
+// it says nothing of Supporting Membership: an app may not point to buying
+// outside it (docs/API.md, Phase 5).
+export function fromApp(): boolean {
+  const back = store.get('rn-back');
+  return !!back && /^\/connect\/?#/.test(back) && new URLSearchParams(back.split('#')[1]).get('app') === '1';
+}
+
 // Where a signed-in person lands: back where they were signed out, if
 // that was in this tab, or Today.
 export function home(isNew: boolean): string {

@@ -29,6 +29,8 @@ const goesHome = (info?: RequestInfo) => info?.to_kind === 'app' || info?.to_kin
 
 export function Connect() {
   const request = useHashParam('request');
+  // Said in the address, so a request that has gone is still an app's.
+  const app = useHashParam('app') === '1';
   const me = useMe();
   const info = useQuery({
     queryKey: ['mcp-request', request],
@@ -36,7 +38,7 @@ export function Connect() {
     enabled: !!request,
     retry: false
   });
-  useTitle(info.data?.resource === '/v1' ? 'Sign in an app' : 'Connect an agent');
+  useTitle(app || info.data?.resource === '/v1' ? 'Sign in an app' : 'Connect an agent');
   const [media, setMedia] = useState(false);
   const [write, setWrite] = useState(false);
   const [files, setFiles] = useState(false);
@@ -66,7 +68,7 @@ export function Connect() {
       {!info.data && (
         <>
           <p className="kicker">{request ? 'Approval request' : 'No request open'}</p>
-          <h1>Connect an agent</h1>
+          <h1>{app ? 'Sign in an app' : 'Connect an agent'}</h1>
         </>
       )}
       {!request && <NoRequest />}
@@ -74,7 +76,7 @@ export function Connect() {
       {info.isError && (
         <>
           <Failed />
-          <p>Start again from your agent if this request has expired.</p>
+          <p>Start again from {app ? 'the app' : 'your agent'} if this request has expired.</p>
         </>
       )}
       {info.data?.resource === '/v1' && request && (

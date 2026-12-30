@@ -231,6 +231,13 @@ describe('the Weekly Thing', () => {
     expect(hrefs).toEqual([WEEKLY_THING_URL, MEMBERS_URL]);
     expect(container.textContent).toContain('Free with the Weekly Thing.');
   });
+
+  it('says nothing of membership on the way to an app’s sign-in', () => {
+    const { container } = render(<Tour hidden={false} membership={false} />);
+    expect(container.querySelector(`a[href="${MEMBERS_URL}"]`)).toBeNull();
+    expect(container.textContent).not.toContain('Supporting Member');
+    expect(container.textContent).toContain('Free with the Weekly Thing.');
+  });
 });
 
 describe('the tour’s sample email', () => {

@@ -38,6 +38,11 @@ export const SCOPES = ['media:read', 'media:write', 'notes:read', 'notes:write',
 export const APP_SCOPES: readonly string[] = TOKEN_SCOPES;
 /** An app's sign-in code lives five minutes, as an agent's does. */
 const CODE_SECONDS = 300;
+// How long an unanswered request waits on /connect/. An app's waits an hour:
+// someone new makes an account on the way (a code by email, the Weekly
+// Thing's confirmation, a birthday and a city), which ten minutes cut short.
+const AGENT_REQUEST_SECONDS = 600,
+  APP_REQUEST_SECONDS = 3600;
 export const ACCESS_SECONDS = 3600,
   REFRESH_SECONDS = 30 * 86400;
 export class OAuthError extends Error {
@@ -734,10 +739,14 @@ export async function publicOAuth(
           challenge,
           state,
           resource: app ? service.appResource : service.resource,
-          expires_at: context.now + 600
+          expires_at: context.now + (app ? APP_REQUEST_SECONDS : AGENT_REQUEST_SECONDS)
         });
       if (!(await context.store.mcpCommit([[item, null]]))) fail('temporarily_unavailable', 503);
-      return oauthResponse(303, '', { location: context.origin + '/connect/#request=' + pending });
+      // `app=1` only tells the pages on the way what to say (web/src/lib/
+      // storage.ts, `fromApp`); what is asked for stays with the request.
+      return oauthResponse(303, '', {
+        location: context.origin + '/connect/#request=' + pending + (app ? '&app=1' : '')
+      });
     }
     if (request.method === 'POST' && ['/oauth/token', '/oauth/revoke'].includes(path)) {
       await service.limited(options.viewer, 'token', 120);

@@ -215,7 +215,7 @@ export function LineText({ line }: { line: Line }) {
             onClick={
               part.back
                 ? () => {
-                    store.set('rn-back', location.pathname + location.search);
+                    store.set('rn-back', location.pathname + location.search + location.hash);
                     signedIn.drop();
                   }
                 : undefined

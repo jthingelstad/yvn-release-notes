@@ -346,3 +346,13 @@ test('/oauth/revoke of a token its owner already deleted is still a sign out', a
   );
   assert.equal(r.status, 200);
 });
+
+test("an app's request waits an hour, long enough to make an account, and says it is an app's", async () => {
+  const ctx = fixture(),
+    r = await publicOAuth(ctx, authorizing(await register(ctx)), viewer),
+    hash = new URLSearchParams(new URL(r.headers.get('location')!).hash.slice(1)),
+    at = (now: number) => new OAuthService({ ...ctx, now }).authorize('u', { request: hash.get('request')! });
+  assert.equal(hash.get('app'), '1');
+  assert.equal((await at(NOW + 3599)).resource, '/v1');
+  await assert.rejects(at(NOW + 3600), OAuthError);
+});

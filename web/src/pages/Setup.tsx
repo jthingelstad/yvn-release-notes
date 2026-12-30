@@ -11,7 +11,7 @@ import { Bar, Digits, ErrorLine, useBusy, useFocusLater, useProblem, useTitle } 
 import { api, get, type Answer } from '../lib/api.ts';
 import { browserZone, clock, longDate } from '../lib/format.ts';
 import { useGo, useSignedInAs } from '../lib/nav.ts';
-import { home, pendingBirthday, signedIn } from '../lib/storage.ts';
+import { fromApp, home, pendingBirthday, signedIn } from '../lib/storage.ts';
 import type { Me, Place, Sample, WeeklyThing } from '../lib/types.ts';
 import { MEMBERS_URL, subscribeWeeklyThing } from '../lib/weekly-thing.ts';
 
@@ -179,11 +179,13 @@ function WeeklyThingGate({
           </button>
         </p>
       </div>
-      <p className="foot">
-        Even better as a Supporting Member: membership gives 100% to a nonprofit each year, and Release Notes marks
-        every year you give with a badge and a thank-you in your birthday email.{' '}
-        <a href={MEMBERS_URL}>About membership</a>.
-      </p>
+      {!fromApp() && (
+        <p className="foot">
+          Even better as a Supporting Member: membership gives 100% to a nonprofit each year, and Release Notes marks
+          every year you give with a badge and a thank-you in your birthday email.{' '}
+          <a href={MEMBERS_URL}>About membership</a>.
+        </p>
+      )}
     </section>
   );
 }

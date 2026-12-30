@@ -27,7 +27,7 @@ import {
 import { api } from '../lib/api.ts';
 import { browserZone, longDate } from '../lib/format.ts';
 import { useGo, useSignedInAs } from '../lib/nav.ts';
-import { home, pendingBirthday, signedIn, store } from '../lib/storage.ts';
+import { fromApp, home, pendingBirthday, signedIn, store } from '../lib/storage.ts';
 import { birthdayFromHash, carriesBirthday, ownMorning, type Morning } from '../lib/sample.ts';
 import { useTurnstile } from '../lib/turnstile.ts';
 import type { Sample } from '../lib/types.ts';
@@ -60,7 +60,8 @@ const sampleFor = (b: string) =>
   api<Sample>('GET', `/api/sample?birthday=${b}&tz=${encodeURIComponent(browserZone())}`);
 
 // Opened from the Home Screen, the app keeps its own cookies: the email's
-// link would sign in the browser instead, so the code is the way in. (No
+// link would sign in the browser instead, so the code is the way in. An
+// app's sign-in sheet is the same (fromApp). (No
 // matchMedia when front.html is drawn at build time.)
 const fromHomeScreen = () =>
   (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) ||
@@ -430,7 +431,7 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
       <section id="check" hidden={!shows('check')}>
         <h1 className="top">Check your email.</h1>
         <p className="lede">
-          {fromHomeScreen() ? (
+          {fromHomeScreen() || fromApp() ? (
             <>
               We sent a code to <strong id="sent-to">{sentTo}</strong>. Type it here: the email’s link signs in your
               browser, not this app.
@@ -546,7 +547,11 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
         </p>
       </form>
 
-      <Tour hidden={!shows('ask', 'number')} morning={(shows('number') && morning) || undefined} />
+      <Tour
+        hidden={!shows('ask', 'number')}
+        morning={(shows('number') && morning) || undefined}
+        membership={!fromApp()}
+      />
 
       <p className="foot" id="home-foot" hidden={!shows('ask', 'number', 'signin')}>
         A hobby by <a href="https://www.thingelstad.com/">Jamie Thingelstad</a>, free with the{' '}

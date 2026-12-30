@@ -15,7 +15,16 @@ import { MEMBERS_URL, WEEKLY_THING_URL } from '../lib/weekly-thing.ts';
 
 // `morning` is the visitor's own, once they have typed a birthday
 // (lib/sample.ts); until then the sample is made up.
-export function Tour({ hidden, morning = MADE_UP }: { hidden: boolean; morning?: Morning }) {
+// `membership` is off on the way to an app's sign-in (lib/storage.ts, fromApp).
+export function Tour({
+  hidden,
+  morning = MADE_UP,
+  membership = true
+}: {
+  hidden: boolean;
+  morning?: Morning;
+  membership?: boolean;
+}) {
   return (
     <section id="tour" className="tour" aria-labelledby="tour-head" hidden={hidden}>
       <p className="kicker">Release Notes</p>
@@ -74,11 +83,13 @@ export function Tour({ hidden, morning = MADE_UP }: { hidden: boolean; morning?:
         , Jamie’s weekly newsletter since 2017, and there’s nothing to pay. Sign up with the address it comes to. Not
         getting it yet? Sign up anyway, and Release Notes will offer to add you.
       </p>
-      <p className="sub">
-        <strong>Even better as a Supporting Member.</strong> Membership gives 100% to a nonprofit each year, and Release
-        Notes marks every year you give with a badge and a thank-you in your birthday email.{' '}
-        <a href={MEMBERS_URL}>About membership</a>.
-      </p>
+      {membership && (
+        <p className="sub">
+          <strong>Even better as a Supporting Member.</strong> Membership gives 100% to a nonprofit each year, and
+          Release Notes marks every year you give with a badge and a thank-you in your birthday email.{' '}
+          <a href={MEMBERS_URL}>About membership</a>.
+        </p>
+      )}
     </section>
   );
 }

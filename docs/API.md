@@ -361,7 +361,8 @@ same rule as a book's commentary (`supportingMember`,
 packages/backend/weekly-thing.ts). Any token reads it, as it reads the rest
 of `/v1/me`. It is a standing, not a proof: a lapsed member reads `false`
 within nine days, and an app keeps what it already gave (an icon already
-chosen stays).
+chosen stays). Changelog stopped asking on 2026-12-29: its icons are
+everyone's, for the App Store.
 
 `lived` came in 1.13.0 (2026-11-01, from Jamie's TestFlight note: "On the
 widget we would have some space to include the week number and day number
@@ -655,6 +656,12 @@ a sign-in. Built 2026-10-29 (`packages/backend/oauth.ts`, `tokens.ts`,
   transaction that marks the code used, and answers it once:
   `access_token` `rn_...`, `token_type` Bearer, the `scope` allowed and
   `expires_in` unless it never expires.
+- **An app's request waits an hour** for its answer on `/connect/`, where an
+  agent's waits ten minutes: someone new makes an account on the way, and
+  comes back to the request after setup. The address says `app=1`, and the
+  front page and setup then say nothing of Supporting Membership and ask for
+  the emailed code rather than the link (Jamie, 2026-12-29, for the App
+  Store).
 - **No refresh token.** An app, its share extension and its Siri intent
   are separate processes that all send notes. A rotating refresh token
   shared between them, whose reuse ends the grant, would sign the phone
@@ -804,9 +811,10 @@ Until then, builds go on a device from Xcode. For the App Store it needs:
 - a privacy label: user content, linked to you, no tracking;
 - a review account;
 - a link to `/delete/`;
-- no membership links in the app until the purchase rules are checked:
-  Changelog shows its other icons only when `supporting_member` is true,
-  and says nothing of them, or of membership, to anyone else.
+- no membership links in the app, or on the sign-in pages it opens: its
+  icons are everyone's (Jamie, 2026-12-29, since App Review guideline 3.1.1
+  wants anything unlocked in an app sold in it), and it says nothing of
+  membership.
 
 ## Badges
 

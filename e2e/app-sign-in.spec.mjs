@@ -141,3 +141,71 @@ test('Cancel sends the app access_denied and makes no token', async ({ page, req
   expect(back.searchParams.get('state')).toBe(s.state);
   expect(back.searchParams.has('code')).toBe(false);
 });
+
+// Someone new, from the app's own sheet: nothing on the way speaks of
+// membership (App Review guideline 3.1.1), and the request waits through
+// setup.
+const MEMBERS = 'a[href="https://weekly.thingelstad.com/members/"]';
+const codeFor = async (request, email) =>
+  (await (await request.get('/dev-mail/?to=' + email)).text()).match(/type this code where you asked: (\d{6})/)[1];
+
+test('someone new from the app meets nothing about membership on the way', async ({
+  page,
+  context,
+  request,
+  baseURL
+}) => {
+  await context.clearCookies();
+  const s = await start(request, baseURL);
+  await page.goto(s.url);
+  await expect(page).toHaveURL(/#sign-in$/);
+  await page.locator('#to-ask').click();
+  await expect(page.locator('#tour-subscribe')).toBeVisible();
+  await expect(page.locator(MEMBERS)).toHaveCount(0);
+  await page.locator('#to-sign-in').click();
+
+  const email = `not-subscribed-${randomUUID()}@example.com`;
+  await page.locator('#start-form [name=email]').fill(email);
+  await page.getByRole('button', { name: 'Send me a link' }).click();
+  await expect(page.locator('#check')).toBeVisible();
+  await expect(page.locator('#check')).toContainText('not this app');
+  await page.locator('#code-form [name=code]').fill(await codeFor(request, email));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.locator('#weekly-gate')).toBeVisible();
+  await expect(page.locator(MEMBERS)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Subscribe to the Weekly Thing' }).click();
+  await expect(page.locator('#weekly-gate')).toHaveAttribute('data-gate', 'unconfirmed');
+  await expect(page.locator(MEMBERS)).toHaveCount(0);
+});
+
+test('a session without a profile goes through setup and back to the request', async ({
+  page,
+  context,
+  request,
+  baseURL
+}) => {
+  await context.clearCookies();
+  const email = `app-setup-${randomUUID()}@example.com`;
+  const post = (path, data) => context.request.post(path, { data, headers: { Origin: baseURL } });
+  expect((await post('/api/auth/start', { email })).status()).toBe(202);
+  expect((await post('/api/auth/verify', { email, code: await codeFor(request, email) })).ok()).toBeTruthy();
+  const s = await start(request, baseURL);
+  await page.goto(s.url);
+  await expect(page).toHaveURL(/\/setup\/$/);
+  await page.locator('[name=month]').selectOption('6');
+  await page.locator('[name=day]').fill('14');
+  await page.locator('[name=year]').fill('1990');
+  await page.locator('[name=city]').fill('Minneapolis');
+  await page.locator('.place').first().click();
+  await page.getByRole('button', { name: 'Start my release notes' }).click();
+  await expect(page.getByRole('heading', { name: 'Changelog wants to sign in' })).toBeVisible();
+  const back = await decide(page, 'Allow');
+  expect((await spend(request, baseURL, s, back.searchParams.get('code'))).status()).toBe(200);
+});
+
+test('a request that has gone says to start again from the app', async ({ page }) => {
+  await page.goto('/connect/#request=' + 'x'.repeat(43) + '&app=1');
+  await expect(page.getByRole('heading', { name: 'Sign in an app' })).toBeVisible();
+  await expect(page.getByText('Start again from the app if this request has expired.')).toBeVisible();
+});

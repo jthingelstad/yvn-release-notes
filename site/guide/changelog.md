@@ -21,6 +21,12 @@ Changelog is the fast way in, with your notes along. Your account and its settin
 
 It numbers itself the way Release Notes numbers you. It started on October 29, 2026, so that day is 0.0.0, and the foot of its Settings names the version and the build. Newest first.
 
+## 0.0.62 · December 30
+
+- **Every icon is yours:** all five app icons are open to everyone. Choose one in Settings, under App icon.
+- **On iPhone Duo, open,** a photo on a note's page fits on the screen whole.
+- **Pull to refresh on iPhone Duo** no longer leaves its spinner behind when you change tabs right away.
+
 ## 0.0.56 · December 24
 
 - **Commit waits for your files:** if a photo or a voice memo is still loading when you tap Commit, the note goes once it's in, instead of without it.
@@ -79,7 +85,7 @@ It numbers itself the way Release Notes numbers you. It started on October 29, 2
 ## 0.0.3 · November 1
 
 - **A new icon:** Versions, three folded v marks stacked on navy, so Changelog stands apart from Release Notes' single v on your Home Screen. It's the mark at the top of every tab and on the widgets too.
-- **Four more icons for Supporting Members** of the Weekly Thing: Paper, Copper, Terminal and Afterglow. Choose one in Settings, under App icon. [About membership](https://weekly.thingelstad.com/members/).
+- **Four more icons:** Paper, Copper, Terminal and Afterglow. Choose one in Settings, under App icon.
 - **Your week and day:** Log and the Today widget say which week and day you're on, under the version, as Release Notes does on the web and in the morning email.
 
 ## 0.0.1 · October 30

@@ -153,11 +153,11 @@ Where things are (each module's design comment has its contract):
   (projects-sysadmin's `edge-waf` stack, since 2026-11-02; its rules count
   and none blocks yet). CloudFront reads that web ACL as the caller on every
   distribution update, so the service role may `wafv2:GetWebACL` it.
-- **Backups** (Jamie, 2026-10-20: "keep the data in monthly copies for as
-  long as we want ... We make no promise about backups"): `infra/backup.yaml`
+- **Backups** (Jamie, 2026-12-31: "i don't want backups kep indefintiely. at
+  most a year is right", as the privacy page promises): `infra/backup.yaml`
   is the `yvn-release-notes-backup` stack, applied by hand and never from a
   workflow. AWS Backup copies the table on the 1st of each month into vault
-  `yvn-rn-backups`, kept until deleted by hand. A restore goes to a new
+  `yvn-rn-backups` and deletes each copy after 360 days. A restore goes to a new
   table, never over the live one.
 
 ## Rules

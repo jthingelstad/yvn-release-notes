@@ -41,6 +41,6 @@ The email counts no opens and no clicks. Pages are counted with Tinylytics, with
 
 ## Taking it with you, and leaving
 
-Export everything as a zip, files and all, from Settings at any time. Deleting your account deletes every note, its photos and recordings, the original emails and your settings at once; old copies of files are gone within 30 days. A copy of the database is kept each month as a backup, so a deleted note can remain in backups made before you deleted it.
+Export everything as a zip, files and all, from Settings at any time. Deleting your account deletes every note, its photos and recordings, the original emails and your settings at once; old copies of files are gone within 30 days. A copy of the database is made each month as a backup and kept for at most a year, so a deleted note can remain in those copies until they're deleted too.
 
-Questions? Signed in, send Jamie [feedback](/feedback/).
+Questions? Write to [hello@yourversionnumber.com](mailto:hello@yourversionnumber.com). Signed in, you can also send Jamie [feedback](/feedback/).

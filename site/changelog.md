@@ -5,6 +5,11 @@ description: Everything Release Notes has learned to do, one release at a time.
 
 Release Notes numbers itself the way it numbers you. It shipped on October 7, 2026, so that day is 0.0.0. Newest first. Changelog, the iPhone app, keeps [its own](/guide/changelog/).
 
+## 0.0.85 · December 31
+
+- The monthly backup copies of Release Notes are now deleted within a year. They used to be kept with no end date, so a note or an account you delete is gone from them too, a year later at most.
+- You can write to hello@yourversionnumber.com with a question, without signing in.
+
 ## 0.0.83 · December 29
 
 - Signing up from an app, such as Changelog, takes you back to the app's request once you finish setting up, and the request waits an hour for you, up from ten minutes. If it does run out, the page tells you to start again from the app.

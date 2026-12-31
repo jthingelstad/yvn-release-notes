@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Release Notes backups - a monthly AWS Backup recovery point of the yvn-release-notes table, kept until removed by hand
+Description: Release Notes backups - a monthly AWS Backup recovery point of the yvn-release-notes table, kept for at most a year
 
 # A separate small stack (yvn-release-notes-backup), never the application
 # stack, and never deployed from a workflow: the GitHub deploy role and the
@@ -12,12 +12,11 @@ Description: Release Notes backups - a monthly AWS Backup recovery point of the 
 #     --tags Application=YourVersionNumber Project=yvn-release-notes ManagedBy=cloudformation
 #
 # The table keeps its own 35-day point-in-time recovery. This adds one copy a
-# month, on the 1st, kept for as long as Jamie wants (Jamie, 2026-10-20: "keep
-# the data in monthly copies for as long as we want, not limited to a year"),
-# so a recovery point never expires on its own. They are the operator's, not a
-# promise to subscribers: deleting an account deletes it from the live system,
-# and older monthly copies age out only when removed by hand (Jamie: "We make
-# no promise about backups"). The account manages DynamoDB backups in AWS
+# month, on the 1st, kept for at most a year (Jamie, 2026-12-31: "i don't want
+# backups kep indefintiely. at most a year is right", which replaced keeping
+# them for good). The privacy page promises that year, so a deleted account is
+# gone from every monthly copy within it. 360 days keeps twelve copies and
+# leaves AWS Backup time to delete. The account manages DynamoDB backups in AWS
 # Backup ("advanced" DynamoDB backups, on since before 2026-10-20), so each
 # recovery point is encrypted by the vault and survives the table.
 #
@@ -60,13 +59,14 @@ Resources:
       BackupPlan:
         BackupPlanName: yvn-release-notes-monthly
         BackupPlanRule:
-          # No Lifecycle: a recovery point is kept until someone deletes it.
           - RuleName: monthly
             TargetBackupVault: !Ref Vault
             ScheduleExpression: cron(0 4 1 * ? *)
             ScheduleExpressionTimezone: America/Chicago
             StartWindowMinutes: 60
             CompletionWindowMinutes: 720
+            Lifecycle:
+              DeleteAfterDays: 360
             RecoveryPointTags:
               Application: YourVersionNumber
               Project: yvn-release-notes

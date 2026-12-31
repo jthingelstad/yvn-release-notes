@@ -17,6 +17,6 @@ To make sure it's you, Release Notes emails a six-digit code to your address. It
 
 Everything: every note and the original emails behind them, every photo, recording and PDF, any export or book, your Upcoming dates, badges and activity log, your settings and profile photo, your own address for notes and your calendar link. Every sign-in ends, and every connected agent is disconnected.
 
-Old copies of files are gone within 30 days. A copy of the database is kept each month as a backup, so a deleted note can remain in backups made before you deleted it. [Privacy](/privacy/) has more.
+Old copies of files are gone within 30 days. A copy of the database is made each month as a backup and kept for at most a year, so a deleted note can remain in those copies until they're deleted too. [Privacy](/privacy/) has more.
 
 Signing up again later starts a new account, with nothing from the old one.

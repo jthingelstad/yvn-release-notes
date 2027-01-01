@@ -137,7 +137,8 @@ export async function main(
     [0, 'dev-1', 0, 'Walked before the rain came in. Coffee on the porch. #walks'],
     [1, 'dev-2', 0, 'Long day of meetings.\nDinner with the neighbours, who brought the good bread.'],
     [3, 'dev-3', 2, 'Back from the lake. Unpacked, mostly. #cabin #walks'],
-    [200, 'w-dev4', 150, 'Filled in later: the day the new bike came.']
+    // In the release before this one (4.4 while Ada is 4.5).
+    [400, 'w-dev4', 150, 'Filled in later: the day the new bike came.']
   ] as const) {
     const day = addDays(today, -back);
     store.seed({

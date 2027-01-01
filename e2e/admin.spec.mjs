@@ -35,11 +35,11 @@ test('product updates can be reviewed and scheduled at phone, tablet and desktop
     expect(overview.users.find(u=>u.email==='ada@example.com').entries).toBeGreaterThan(0);
     expect(JSON.stringify(overview)).not.toMatch(/\"(?:text|media|tags|links|place|birthday|inbox|pk|sk)\"/);
     await page.getByLabel('Find an email address').fill('no-match@example.com');
-    await expect(page.getByRole('status')).toContainText('Showing 0');
+    await expect(page.getByRole('status').filter({hasText:'users'})).toContainText('Showing 0');
     await expect(page.getByText('No users match these filters.')).toBeVisible();
     await page.getByLabel('Find an email address').fill('ada@example.com');
     await page.getByLabel('Email status',{exact:true}).selectOption('stopped');
-    await expect(page.getByRole('status')).toContainText('Showing 0');
+    await expect(page.getByRole('status').filter({hasText:'users'})).toContainText('Showing 0');
     await page.getByLabel('Email status',{exact:true}).selectOption('active');
     await expect(page.getByRole('rowheader',{name:'ada@example.com',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Reload users'}).click();
@@ -51,7 +51,7 @@ test('product updates can be reviewed and scheduled at phone, tablet and desktop
     await page.getByRole('textbox',{name:'Message',exact:true}).fill('A fictional product update.\n\nRead the setup guide at https://example.com/connect.');
     await expect(page.getByRole('region',{name:'Email section preview'})).toContainText('Release Notes about Release Notes');
     await page.getByRole('button',{name:'Create draft'}).click();
-    await expect(page.getByRole('status')).toContainText('Draft saved');
+    await expect(page.getByRole('status').filter({hasText:'Draft saved'})).toBeVisible();
     await expect(page.getByRole('region',{name:'Email section preview'}).getByRole('link')).toHaveText('A page at example.com');
     // The default date must submit the same date displayed in the field.
     const date=await page.getByLabel('Email date').inputValue();
@@ -59,15 +59,15 @@ test('product updates can be reviewed and scheduled at phone, tablet and desktop
     await page.getByRole('button',{name:'Schedule update',exact:true}).click();
     await expect(page.getByRole('heading',{name:`Scheduled for ${date}`})).toBeVisible();
     await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveAttribute('readonly','');
-    await expect(page.getByRole('status')).toContainText(`Scheduled for ${date}`);
+    await expect(page.getByRole('status').filter({hasText:`Scheduled for ${date}`})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({path:`/tmp/yvn-product-updates-${name}.png`,fullPage:true});
     await page.getByRole('button',{name:'Cancel schedule'}).click();
-    await expect(page.getByRole('status')).toContainText('Schedule cancelled');
+    await expect(page.getByRole('status').filter({hasText:'Schedule cancelled'})).toBeVisible();
     await expect(page.getByRole('textbox',{name:'Message',exact:true})).not.toHaveAttribute('readonly','');
     page.once('dialog',dialog=>dialog.accept());
     await page.getByRole('button',{name:'Delete draft'}).click();
-    await expect(page.getByRole('status')).toContainText('Draft deleted');
+    await expect(page.getByRole('status').filter({hasText:'Draft deleted'})).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

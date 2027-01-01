@@ -161,7 +161,7 @@ export function clockPhrase(hhmm: string): string {
 export const GUIDE_START = `${APP}/guide/start/`,
   GUIDE_HELP = 'Help getting started';
 export const welcomeLine = (sendTime: string, from: string) =>
-  `Welcome to Release Notes. This first one is today's; from tomorrow it comes every day at ${clockPhrase(sendTime)}. Add ${from} to your contacts so it never lands in junk.`;
+  `Welcome to Release Notes. This is today's email, and starting tomorrow you'll get one every day at ${clockPhrase(sendTime)}. Add ${from} to your contacts to help keep it out of junk.`;
 export function streakLines(v: Version, s: Streak): [string, string] {
   if (!s.current)
     return [
@@ -387,7 +387,7 @@ export function body(v: Version, birthday: string, o: BodyOptions = {}): string 
   if (o.yesterday) text += yesterdayBody(birthday, o.yesterday);
   if (o.past) text += pastBody(v, birthday, o.past);
   return (
-    `${opening}\n\nReply any time today: what happened, what you made, who you saw.\nWhatever you send back becomes the release notes for ${v}.\nPhotos and voice memos work too.\nReply as often as you like; it all adds up to today's notes.\n\n${text}${countdown(v)}\n${lifeLine(v, birthday)}\n${SITE}/birthday/?p=${birthday}\n\n-- \nRelease Notes, from Your Version Number\n` +
+    `${opening}\n\nReply any time today: what happened, what you made, who you saw.\nWhatever you send back becomes the release notes for ${v}.\nPhotos and voice memos work too.\nReply as often as you like. It all goes into today's notes.\n\n${text}${countdown(v)}\n${lifeLine(v, birthday)}\n${SITE}/birthday/?p=${birthday}\n\n-- \nRelease Notes, from Your Version Number\n` +
     (o.inbox ? `Write any day, no reply needed: ${o.inbox}\n` : '') +
     `Pause or manage: ${APP}/settings/\n` +
     (o.token ? `Unsubscribe: ${unsubscribeLink(o.token)}\n` : '') +
@@ -714,7 +714,7 @@ ${o.productUpdate ? productUpdateHtml(o.productUpdate) : ''}<tr><td style="paddi
 What happened, what you made, who you saw. Whatever you send back becomes the release notes for
 <span class="vnum" style="font-family:${MONO};font-weight:700;letter-spacing:-0.03em;color:${BLUE};white-space:nowrap;">${inlineV}</span>.
 </p>
-<p class="ink-2" style="margin:0;font-family:${FONT};font-size:15px;line-height:1.45;color:${INK_2};">Just hit reply. A line is plenty, and photos and voice memos work too. Reply as often as you like; it all adds up to today&rsquo;s notes.</p>
+<p class="ink-2" style="margin:0;font-family:${FONT};font-size:15px;line-height:1.45;color:${INK_2};">Just hit reply. A line is plenty, and photos and voice memos work too. Reply as often as you like. It all goes into today&rsquo;s notes.</p>
 </td></tr>
 
 ${streakHtml(v, birthday, streak, lifetime, o.badges?.news)}

@@ -39,7 +39,7 @@ const WORDS = [
   '<h1>What’s your version number?</h1>',
   'Your age, written like software',
   'Show me my number',
-  'The easiest journal you’ll ever keep.',
+  'A journal you keep by email.',
   'Free with the Weekly Thing.',
   'A hobby by <a href="https://www.thingelstad.com/">Jamie Thingelstad</a>'
 ];
@@ -56,7 +56,7 @@ test('index.html, served for every other address, has an empty #app and none of 
   // Its head has the front page's description, as every address's has.
   const body = index.slice(index.indexOf('<body>'));
   assert.ok(!body.includes('data-prerendered'));
-  for (const words of [...WORDS, 'What’s your version number', 'The easiest journal'])
+  for (const words of [...WORDS, 'What’s your version number', 'A journal you keep'])
     assert.ok(!body.includes(words), words);
 });
 

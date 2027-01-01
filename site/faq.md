@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: Plain answers about cost, the Weekly Thing, who can read your notes, AI and leaving.
+description: Cost, the Weekly Thing, who can read your notes, AI and leaving.
 ---
 
 ## How much does it cost?
@@ -13,9 +13,9 @@ Nothing. Release Notes is free with a subscription to the Weekly Thing, which is
 
 ## I don't get the Weekly Thing. Can I still sign up?
 
-Yes. Sign up anyway. If your address isn't on the Weekly Thing's list, Release Notes offers to subscribe it for you, with one button. The Weekly Thing emails you once to confirm; confirm there, come back, and tap "Check again".
+Yes. Sign up anyway. If your address isn't on the Weekly Thing's list, Release Notes offers to subscribe it for you, with one button. The Weekly Thing emails you once to confirm. Confirm it, come back here and tap "Check again".
 
-Release Notes looks at the list again now and then. If you leave the Weekly Thing later, you keep everything, and Release Notes shows one quiet line offering to subscribe again.
+Release Notes looks at the list again now and then. If you leave the Weekly Thing later, you keep everything. Release Notes just shows a line offering to subscribe you again.
 
 ## What does a Supporting Membership add?
 

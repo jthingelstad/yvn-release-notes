@@ -17,7 +17,7 @@ Each answer has its `check_in` and `kept`, which is false when the stop is at a 
 
 1. Its own `name`, given once.
 2. A remembered place, the nearest within 100 m of its spot, whose id is `place`.
-3. Its `district`, the neighbourhood and city.
+3. Its `district`, the neighborhood and city.
 4. "Unnamed stop".
 
 `named_by` says which: `own`, `place`, `district` or `none`. Names are up to 100 characters. An account remembers up to 200 names, each with up to 50 spots, and forgetting one or renaming it changes every stop there at once, past ones too.

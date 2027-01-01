@@ -3,7 +3,7 @@ title: The morning email
 description: What each part of the daily email is, from the number at the top to the links at the foot.
 ---
 
-The email is type on paper, with no ads and nothing loaded from elsewhere. Parts with nothing to say that morning are left out, so a quiet day makes a short email.
+The email is mostly text, with no ads and nothing loaded from other sites. If there's nothing for a part that morning, it's left out, so some emails are short.
 
 ## The number
 
@@ -21,7 +21,7 @@ Now and then Jamie adds a short note about what's new in Release Notes. It has i
 
 ## Your streak and counts
 
-One quiet line counts the days in a row you've written, up to yesterday, and what a reply today would make it. Miss a day and the count starts over without a word; the line shows your longest instead. Under it, your notes, days and photos so far.
+One line counts the days in a row you've written, up to yesterday, and what a reply today would make it. If you miss a day, the count starts over and the line shows your longest streak instead. Under it, your notes, days and photos so far.
 
 If you have badges on (they are, unless you turn them off in Settings), a line names any badge you've earned since the last email, with a link to all of them.
 
@@ -51,7 +51,7 @@ At the bottom:
 
 - **Write any day, no reply needed**: your own address. Mail a note to it whenever you like.
 - **Pause or manage**: Settings, to change the time or your city, or to pause the emails.
-- **Unsubscribe**: one click stops the emails. Nothing is deleted, and you can start them again in Settings.
+- **Unsubscribe** opens a page with a button that stops the emails. Nothing is deleted, and you can start them again in Settings.
 - The credit for the weather, which comes from Open-Meteo. It gets your city, never your notes.
 
 Release Notes counts no opens and no clicks. Nothing in the email tracks you.

@@ -5,7 +5,7 @@ description: The places you stop, in Activity and on the map, with names you giv
 
 A check-in says you were somewhere, from about one time to about another. It isn't a note: it counts toward no streak or badge, doesn't turn up in search, and isn't on a day's page or in the email. Together they're a record of where you've been, for you to look back on and write about.
 
-[Changelog](/guide/changelog/), the iPhone app, sends them once you turn on **Notice where I stop** in its Settings, which is off until you do and asks to use your location Always. iOS says when you stop in its own time, often after you leave. **Check in now**, on Log and Activity, adds one with a tap and needs only While Using. The **Check In** control does the same from Control Center, the Lock Screen or the Action Button: it opens Changelog and checks in. Another app can send them through [the API](/guide/api/check-ins/).
+[Changelog](/guide/changelog/), the iPhone app, sends them once you turn on **Notice where I stop** in its Settings, which is off until you do and asks to use your location Always. The iPhone decides when to report a stop, and it's often after you leave. **Check in now**, on Log and Activity, adds one with a tap and needs only While Using. The **Check In** control does the same from Control Center, the Lock Screen or the Action Button: it opens Changelog and checks in. Another app can send them through [the API](/guide/api/check-ins/).
 
 ## Where they show
 
@@ -19,7 +19,7 @@ Stops right after one another at the same place read as one, so a phone that rep
 
 ## One check-in
 
-A row opens its own page: when it was, and a small map with a circle around the spot, as sure as the phone was.
+A row opens its own page: when it was, and a small map with a circle around the spot. A bigger circle means the phone was less sure where you were.
 
 - **Write about this** starts an ordinary note on that day, at that spot, with the check-in's name if you gave it one. The note has no link back: delete the check-in and the note stays.
 - **Name it** offers a box and the businesses nearby to fill it in, for you to pick from. Nothing is named for you.
@@ -28,12 +28,12 @@ A row opens its own page: when it was, and a small map with a circle around the 
 
 ## Naming a place
 
-A check-in with no name shows its neighbourhood. Name it, and you choose how far that goes:
+A check-in with no name shows its neighborhood. Name it, and you choose how far that goes:
 
 - Leave **Remember this place** off, and only this stop has the name. A one-off, like a friend's party.
 - Tick it, and every stop within 100 m has the name, before and after, on the web and in any app. Use it for Home, or the office.
 
-Use a name again at another spot and that spot joins it, so a big place or two ends of one can share a name. A name you gave one stop beats a remembered one, so a wrong match is mended by naming that stop.
+Use a name again at another spot and that spot joins it, so a big place or two ends of one can share a name. A name you gave one stop beats a remembered one, so if a stop gets the wrong name, name that stop yourself.
 
 Under **Check-ins** in [Settings](/settings/), rename, tag or forget a remembered place. Forgetting one puts its stops back to the names they had. **Delete all check-ins** is there too, and leaves the places you remember.
 

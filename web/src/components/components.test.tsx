@@ -255,7 +255,7 @@ describe('the tour’s sample email', () => {
     expect(say('sample-next')).toBe('5.3.0 ships in 252 days.');
     expect(all).toContain('5.1.113 First snow.');
     expect(all).toContain('5.0.113 Started the new job.');
-    expect(say('sample-note')).toBe('A made-up morning. Yours fills in from your own notes.');
+    expect(say('sample-note')).toBe('This one is made up. Yours will have your own notes in it.');
   });
 
   it('is drawn with the visitor’s own number once a birthday is typed', () => {
@@ -271,7 +271,7 @@ describe('the tour’s sample email', () => {
     expect(all).toContain('4.3.137 Started the new job.');
     expect(all).not.toContain('5.2.113');
     expect(say('sample-note')).toMatch(
-      /^Your number, your day and your own patches\. The notes, the weather and the streak are made up/
+      /^The version numbers and the date are yours\. The notes, weather and streak are made up/
     );
   });
 

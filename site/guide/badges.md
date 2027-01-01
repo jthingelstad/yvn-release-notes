@@ -1,13 +1,13 @@
 ---
 title: Badges
-description: The quiet badges your writing earns, the shelves they sit on, and how to turn them off.
+description: The badges you can earn by writing, how they're grouped, and how to turn them off.
 ---
 
 ## What they are
 
-Badges mark what your writing adds up to: firsts, runs of days, special version numbers. Each one is stamped with the version you earned it on. There are no leaderboards and nothing to compare with anyone, and nothing ever points out a day you missed.
+You earn badges for firsts, for days in a row and for special version numbers. Each one is stamped with the version you earned it on. There are no leaderboards, and nothing points out a day you missed.
 
-Nothing is taken away. A track's tier is earned at your best run, not your current one, so a break costs nothing you already have. The one exception: delete the note that earned a badge, and the badge goes with it.
+You don't lose badges by taking a break. A track's tier comes from your best run, even if your current one is shorter. The one exception: delete the note that earned a badge, and the badge goes with it.
 
 Signed in, **You**, then **Badges**, shows them all: what's coming up in this release, your tracks, everything you've collected, and what's still to find, with how to earn each one.
 
@@ -35,7 +35,7 @@ Signed in, **You**, then **Badges**, shows them all: what's coming up in this re
 
 ## When you earn one
 
-The page where you earn a badge says so as you save. The next morning's email names it, with a link to all of them, and if you come back to the web first, it welcomes you back with what's new since your last visit. Each badge is told once, and badges never send an email of their own.
+The page where you earn a badge says so as you save. The next morning's email names it, with a link to all of them, and if you come back to the web first, it welcomes you back with what's new since your last visit. You hear about each badge once, and badges never get an email of their own.
 
 ## Show badges
 

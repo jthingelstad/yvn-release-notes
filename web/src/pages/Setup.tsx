@@ -269,7 +269,7 @@ function SetupForm({ done, gated }: { done: () => void; gated: (g: Gate) => void
             Not right?
           </button>
         </p>
-        <p className="hint spaced">Your birthday numbers every day you keep, so it can’t be changed later.</p>
+        <p className="hint spaced">Every day’s number comes from your birthday, so you can’t change it later.</p>
       </div>
 
       <form id="setup-form" className="roomy" noValidate onSubmit={submit} onInput={problem.clear}>
@@ -282,7 +282,7 @@ function SetupForm({ done, gated }: { done: () => void; gated: (g: Gate) => void
             </span>{' '}
             today.
           </p>
-          <p className="hint">It numbers every day you keep, so it can’t be changed later.</p>
+          <p className="hint">Every day’s number comes from this, so you can’t change it later.</p>
         </div>
 
         <div className="stack tight place-picker">

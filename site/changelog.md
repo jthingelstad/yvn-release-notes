@@ -1,9 +1,14 @@
 ---
 title: Release Notes for Release Notes
-description: Everything Release Notes has learned to do, one release at a time.
+description: What's new in Release Notes, one release at a time.
 ---
 
 Release Notes numbers itself the way it numbers you. It shipped on October 7, 2026, so that day is 0.0.0. Newest first. Changelog, the iPhone app, keeps [its own](/guide/changelog/).
+
+## 0.0.86 · January 1
+
+- The front page, the guide, the app and the morning email use plainer words. What Release Notes does is the same.
+- The page you see after deleting your account now says a monthly backup can have your notes in it for up to a year, as Privacy does.
 
 ## 0.0.85 · December 31
 
@@ -99,7 +104,7 @@ Release Notes numbers itself the way it numbers you. It shipped on October 7, 20
 - Notes written on the web can have **bold** and _italic_ words, lists, numbered lists and quotes: use the buttons under the box, or type the marks. They show on the web and in the email. [Getting started](/guide/start/) says how.
 - Apps on [the API](/guide/api/) can tell which account and which token they're signed in with, and a note an app sends again under another of your tokens is still filed once. An app that prefers plain text to JSON gets it however its request says so, and a request whose body contradicts its address is refused rather than guessed at. A Shortcut can send a note as a form, and the longest note fits however a script escapes its characters. An app can read back the notes it sent on any days, with their photos and recordings, and read the activity log a day at a time. If you let it, a token can read all your notes, however you wrote them, and change or delete them, so an app can open an earlier note and edit it.
 - Changelog, the iPhone app, has [its page in the guide](/guide/changelog/), with screenshots and an invitation to its test on TestFlight. [Features](/features/) lists it too.
-- Smaller things: in Settings, a new API token wraps to fit a phone, and its Copy button comes into view as soon as it's made. In Feedback, Attach a screenshot is a link, as Add files is under the note box, rather than the browser's own file button. Upcoming's calendar link no longer says reminders come only in the email, now that an app can show them too. A long tag breaks to fit a phone, in a note's own words, Search's tags, the row under the note box and the activity log, instead of running off the side. A note in Hebrew or Arabic reads right to left, in the box as you type it and once it's saved. A hashtag in any language is a tag, like #東京 or #Москва, with its own page and its place in Search. A mistyped address in the guide shows Release Notes' own Not found page, not a raw error. A note keeps no stray control characters, like a terminal's colour codes, whichever way it comes in.
+- Smaller things: in Settings, a new API token wraps to fit a phone, and its Copy button comes into view as soon as it's made. In Feedback, Attach a screenshot is a link, as Add files is under the note box, rather than the browser's own file button. Upcoming's calendar link no longer says reminders come only in the email, now that an app can show them too. A long tag breaks to fit a phone, in a note's own words, Search's tags, the row under the note box and the activity log, instead of running off the side. A note in Hebrew or Arabic reads right to left, in the box as you type it and once it's saved. A hashtag in any language is a tag, like #東京 or #Москва, with its own page and its place in Search. A mistyped address in the guide shows Release Notes' own Not found page, not a raw error. A note keeps no stray control characters, like a terminal's color codes, whichever way it comes in.
 
 ## 0.0.22 · October 29
 
@@ -129,7 +134,7 @@ Release Notes numbers itself the way it numbers you. It shipped on October 7, 20
 
 ## 0.0.17 · October 24
 
-- **Here** saves exactly where you are, named by its neighbourhood, or by a business nearby that you pick. "Add where I am" does the same for each new note on Today, and only asks for your location when you save.
+- **Here** saves exactly where you are, named by its neighborhood, or by a business nearby that you pick. "Add where I am" does the same for each new note on Today, and only asks for your location when you save.
 - A photo's own location names its note, iPhone photos included. A note with no place of its own shows the day's city, or your home.
 - **The Map:** every note with a place of its own, filtered by words, tag or release. Pick a group of pins to list its notes. Place links on the web and in the email open it.
 - A new look across the app and every email, with You and Map tabs and Search in the header. Agents can say which city a note was written in.

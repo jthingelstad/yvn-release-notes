@@ -15,7 +15,7 @@ describe('frontMarkup', () => {
       '<form id="birthday-form"',
       'Show me my number',
       '<section id="tour"',
-      'The easiest journal you’ll ever keep.',
+      'A journal you keep by email.',
       '<p class="foot" id="home-foot">'
     ])
       expect(markup).toContain(words);

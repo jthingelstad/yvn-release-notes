@@ -29,10 +29,11 @@ export function Tour({
     <section id="tour" className="tour" aria-labelledby="tour-head" hidden={hidden}>
       <p className="kicker">Release Notes</p>
       <h2 className="big" id="tour-head">
-        The easiest journal you’ll ever keep.
+        A journal you keep by email.
       </h2>
       <p className="lede">
-        Most journals wait for you to remember them. This one comes to you every morning, and your reply is the entry.
+        It’s easy to forget to write in a journal. This one emails you every morning, and whatever you reply is saved
+        for that day.
       </p>
 
       <ol className="tour-steps">
@@ -40,16 +41,16 @@ export function Tour({
           At the time you choose, with today’s number as the subject.
         </Step>
         <Step n="2" head="You reply.">
-          A line or a page, photos, a voice memo. As often as you like.
+          Write as much or as little as you want. You can attach photos and voice memos, and reply more than once.
         </Step>
-        <Step n="3" head="It’s kept.">
-          Each reply files to its day, and the days add up to your release notes.
+        <Step n="3" head="It’s saved.">
+          Your replies are saved under that day, and together they’re your release notes.
         </Step>
       </ol>
 
       <SampleEmail m={morning} />
 
-      <h2 className="big tour-head">Everything a journal needs.</h2>
+      <h2 className="big tour-head">What it does</h2>
       {tourGroups().map((g) => (
         <Group key={g.head} head={g.head}>
           {g.features.map((f) => (
@@ -60,15 +61,17 @@ export function Tour({
         </Group>
       ))}
 
-      <h2 className="big tour-head">It just works.</h2>
+      <h2 className="big tour-head">Good to know</h2>
       <ul className="tour-list">
-        <Feature head="Email is all it takes.">Nothing to install, nothing to learn, no app to open first.</Feature>
-        <Feature head="Nothing gets lost.">Every reply is kept whole, exactly as it arrived.</Feature>
-        <Feature head="Late is fine.">
-          A reply counts for its day for 72 hours. Later than that, a note comes back to say so.
+        <Feature head="All you need is email.">
+          There’s nothing to install. Reply from the mail app you already use.
         </Feature>
-        <Feature head="Made to be used.">
-          Jamie built it to keep a journal, and opened it to anyone who’d like the same.
+        <Feature head="Your original email is kept too.">It’s saved along with the note.</Feature>
+        <Feature head="You have three days to reply.">
+          A reply counts for its day for 72 hours. After that, you get an email saying it was too late.
+        </Feature>
+        <Feature head="Jamie made it to use.">
+          It started as a way for Jamie to keep a journal, and now anyone can use it.
         </Feature>
       </ul>
 
@@ -80,8 +83,8 @@ export function Tour({
         <a href={WEEKLY_THING_URL} id="tour-subscribe">
           the Weekly Thing
         </a>
-        , Jamie’s weekly newsletter since 2017, and there’s nothing to pay. Sign up with the address it comes to. Not
-        getting it yet? Sign up anyway, and Release Notes will offer to add you.
+        , Jamie’s weekly newsletter since 2017. Both are free. Sign up with the address it comes to. Not getting it yet?
+        Sign up anyway, and Release Notes will offer to add you.
       </p>
       {membership && (
         <p className="sub">
@@ -175,8 +178,8 @@ function SampleEmail({ m }: { m: Morning }) {
       )}
       <p className="hint sample-note" id="sample-note">
         {m.own
-          ? 'Your number, your day and your own patches. The notes, the weather and the streak are made up: yours fill in from what you write.'
-          : 'A made-up morning. Yours fills in from your own notes.'}
+          ? 'The version numbers and the date are yours. The notes, weather and streak are made up until you start writing.'
+          : 'This one is made up. Yours will have your own notes in it.'}
       </p>
     </figure>
   );

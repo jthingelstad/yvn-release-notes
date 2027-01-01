@@ -9,9 +9,9 @@ In **You**, then **Settings**, **Your city** sets your time zone, the forecast i
 
 ## Where a note was
 
-A note can keep where it was written, as exactly as your phone or computer knows it, named by its neighbourhood: "Downtown West, Minneapolis", say.
+A note can keep where it was written, as exactly as your phone or computer knows it, named by its neighborhood: "Downtown West, Minneapolis", say.
 
-- **Here**, beside the box for a note, adds where you are now. Release Notes also offers the businesses nearby, under "Were you at": tap one to name the note by it, or leave it at the neighbourhood. It never picks one for you.
+- **Here**, beside the box for a note, adds where you are now. Release Notes also offers the businesses nearby, under "Were you at": tap one to name the note by it, or leave it at the neighborhood. It never picks one for you.
 - **Where** picks a city instead, as you type.
 - **Not there** takes the place off before you save.
 

@@ -11,13 +11,13 @@ Your version number is your age, written like software: decades, then years, the
 
 Each morning Release Notes sends you one email, at the time you choose. Its subject is that day's number: "You're 5.2.113 today". The email asks what happened, and shows what came before: yesterday's notes, what you wrote on the same day in earlier releases, your streak and the day's forecast. [The morning email](/guide/the-email/) goes through each part.
 
-## Your reply is the entry
+## You reply
 
-Reply with anything about the day: a line, a page, photos, a voice memo. Your reply becomes the release notes for that day's version. Reply as often as you like; every reply is kept, and together they are the day's notes. You can also write on the web, today or on any day back to your birthday.
+Reply with anything about the day: a line, a page, photos, a voice memo. Your reply becomes the release notes for that day's version. Reply as often as you like. Every reply is kept, and together they're the day's notes. You can also write on the web, today or on any day back to your birthday.
 
 A reply counts for the day of the email it answers, for 72 hours. A Thursday reply to Tuesday's email is Tuesday's note. Later than that, it isn't added, and a short email comes back to say so (up to 3 of those a day); you can still add the note on the web. [Replying](/guide/replying/) has the details.
 
-## A birthday closes the release
+## On your birthday
 
 A release is a year of your life, birthday to birthday. On your birthday the email sums up the year just ended (the days with notes, the notes, the photos, your longest streak) and links to a page that holds the whole year.
 

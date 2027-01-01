@@ -36,7 +36,7 @@ const THIS_YEAR = new Date().getFullYear();
 const NAMED_BY: Record<Stay['named_by'], string> = {
   own: 'You named this stop.',
   place: 'A place you remember. Rename or forget it in Settings.',
-  district: 'The neighbourhood, until you name it.',
+  district: 'The neighborhood, until you name it.',
   none: 'Nothing named this spot.'
 };
 
@@ -130,7 +130,9 @@ function Stop({ stay }: { stay: Stay }) {
       <p className="hint">{NAMED_BY[stay.named_by]}</p>
       <SpotMap stay={stay} />
       <p className="meta">
-        {stay.accuracy_m ? `The circle is how sure the phone was, about ${Math.round(stay.accuracy_m)} m. ` : ''}
+        {stay.accuracy_m
+          ? `The circle shows how far off the phone could be, about ${Math.round(stay.accuracy_m)} m. `
+          : ''}
         <AppLink href={`/map/#c=${encodeURIComponent(stay.id)}`}>See it on the Map</AppLink>
         {stay.token ? `. Sent by ${stay.token}.` : stay.client ? `. Sent by ${stay.client}.` : '.'}
       </p>

@@ -14,7 +14,7 @@ Before you start, it tells you how many days, notes, photos and voice memos the 
 - Your notes, day by day, with their photos, places and weather, and the transcripts of voice memos if you turned those on. Other files are listed by name.
 - A contents page, for a book of more than a month, and on it, for a book of up to about a year, a calendar of which days have notes.
 - An index of the tags and places in it, for a book of a few days or more.
-- A colophon saying when it was made.
+- A note at the end saying when it was made.
 
 It's set at 6 by 9 inches, a book's size, for a printer that binds, or on US Letter, for printing at home.
 
@@ -26,6 +26,6 @@ A book holds up to 1,000 photos; for more, pick fewer days. You can have one boo
 
 Weekly Thing Supporting Members can tick **Add commentary by Claude**. Claude, an AI from Anthropic, reads that book's notes and writes an introduction, a few lines to open each month, short notes beside some days and an afterword, all set apart from your words and marked as Claude's.
 
-Ticking it sends that book's notes to Anthropic, for that book only, with their places, weather, file names, and the transcripts and photo descriptions you turned on, but never the photos, recordings or files themselves. No other book is read by a model.
+Ticking it sends that book's notes to Anthropic, for that book only, with their places, weather, file names, and the transcripts and photo descriptions you turned on, but never the photos, recordings or files themselves. Claude doesn't read your other books.
 
 It's up to 10 books a release, the year of life you're in, and a book that doesn't finish doesn't count. If commentary fails 3 times in a day, it waits until the next day. With commentary, a book covers up to a year (366 days) at a time. Not a member? The box is there, off, with a link to become one. Membership's fees go to a nonprofit.

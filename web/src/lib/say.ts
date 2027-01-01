@@ -104,7 +104,7 @@ export const SAY: Record<string, Line> = {
     'The Weekly Thing’s list is holding this address for review, so it isn’t subscribed yet. If it’s yours, email jamie@thingelstad.com.',
   'weekly-thing-by-hand':
     'This address was on the Weekly Thing before and can’t be added again automatically. Email jamie@thingelstad.com to be added by hand.',
-  'weekly-thing-off': 'The Weekly Thing isn’t asked about here. Try again later.',
+  'weekly-thing-off': 'We can’t check the Weekly Thing right now. Try again later.',
   'book-page': 'Pick a page size: 6 by 9 inches or US Letter.',
   'book-empty': 'There are no notes in those days.',
   'book-photos': `Those days have more photos than one book holds (${MAX_PHOTOS.toLocaleString('en-US')}). Pick fewer days.`,

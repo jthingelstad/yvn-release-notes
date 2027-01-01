@@ -529,8 +529,9 @@ function Account({ p }: { p: Me }) {
             Show badges
           </label>
           <p className="hint">
-            Badges mark what your writing adds up to: firsts, runs of days, special version numbers. Off, they leave
-            your emails and pages. Nothing is lost, and turning them back on shows everything earned in the meantime.
+            You earn badges for firsts, for days in a row and for special version numbers. If you turn them off, they
+            won’t show in your emails or on your pages. You’ll still earn them, and you’ll see them all if you turn this
+            back on.
           </p>
           <p className="aside saved" id="badges-saved" role="status" hidden={!badges.saved}>
             Saved.
@@ -556,7 +557,7 @@ function Account({ p }: { p: Me }) {
           <p className="value" data-field="birthday">
             {longDate(p.birthday)}
           </p>
-          <p className="hint">Set for good, because changing it would renumber every day you’ve kept.</p>
+          <p className="hint">This can’t be changed, because it would renumber every day you’ve kept.</p>
         </section>
         <section className="section wide" id="your-data">
           <h3>Keep a copy</h3>

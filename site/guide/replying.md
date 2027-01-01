@@ -22,7 +22,7 @@ Forward an email to your address in Settings and its words become the note, unde
 
 ## Which day it counts for
 
-A reply belongs to the day of the email it answers, not the day it arrives: a Thursday reply to Tuesday's email is Tuesday's note, and it mends Tuesday's place in your streak.
+A reply belongs to the day of the email it answers, not the day it arrives: a Thursday reply to Tuesday's email is Tuesday's note, and it fills in Tuesday in your streak.
 
 Each email takes replies for 72 hours. Later than that, the reply isn't added, and a short email comes back to say so (up to 3 of those a day), with a link to add it on that day's page instead.
 

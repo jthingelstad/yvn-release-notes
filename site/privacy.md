@@ -11,7 +11,7 @@ If you turn on [check-ins](/guide/check-ins/) in Changelog, the iPhone app, or a
 
 ## Who can see it
 
-You can. So can Jamie Thingelstad, who runs Release Notes: as its operator, he can read what's stored. Nothing is sold or shared, and there are no ads.
+You can. So can Jamie Thingelstad, who runs Release Notes and can read what's stored. Nothing is sold or shared, and there are no ads.
 
 ## What goes to other services
 
@@ -19,7 +19,7 @@ Only what each job needs:
 
 - **Email** is sent and received through Amazon. Mail to Release Notes must come encrypted, as every major email provider sends it, and mail that doesn't is bounced.
 - **Your city** goes to Open-Meteo for the weather. Never your notes.
-- **Places:** "Here" and "Add where I am" send the spot where you saved a note to Amazon Location, to name the neighbourhood and nearby places. A photo that carries its own location sends that spot the same way, and so does a check-in, once as it arrives and again if you ask for the businesses nearby. Only the spot, never the note.
+- **Places:** "Here" and "Add where I am" send the spot where you saved a note to Amazon Location, to name the neighborhood and nearby places. A photo that carries its own location sends that spot the same way, and so does a check-in, once as it arrives and again if you ask for the businesses nearby. Only the spot, never the note.
 - **Signing in** checks for bots with Cloudflare Turnstile.
 - **Signing up** checks your address against the Weekly Thing's list, and looks again now and then.
 
@@ -33,7 +33,7 @@ You can connect an agent such as Claude or ChatGPT to your notes. It asks for ea
 
 ## The iPhone app
 
-[Changelog](/guide/changelog/), the iPhone app, talks only to Release Notes, with the [API token](/guide/tokens/) it signs in with. The phone keeps that token, the note you're writing and any notes waiting to send. Notes you read in it stay in its memory and aren't saved on the phone, and a file you open sits in a temporary folder until you close it. It asks where you are for Here, "Add where I am" and Check in now. Check-ins are off until you turn them on in its Settings: then it asks to use your location Always, iOS tells it in the background when you stop, and each stop goes to Release Notes. Turn them off and that ends. What was sent stays until you delete it. It has no analytics, and its widgets and notifications never show a note's words. Revoking its token in Settings signs it out, even on a phone you no longer have.
+[Changelog](/guide/changelog/), the iPhone app, talks only to Release Notes, with the [API token](/guide/tokens/) it signs in with. The phone keeps that token, the note you're writing and any notes waiting to send. Notes you read in it stay in its memory and aren't saved on the phone, and a file you open sits in a temporary folder until you close it. It asks where you are for Here, "Add where I am" and Check in now. Check-ins are off until you turn them on in its Settings: then it asks to use your location Always, iOS tells it in the background when you stop, and each stop goes to Release Notes. If you turn them off, nothing more is sent. What was already sent stays until you delete it. It has no analytics, and its widgets and notifications never show a note's words. Revoking its token in Settings signs it out, even on a phone you no longer have.
 
 ## No tracking
 

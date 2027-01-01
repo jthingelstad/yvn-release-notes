@@ -15,7 +15,7 @@ The next morning's email shows your reply under **Yesterday**, so you know it ar
 
 ## Put it on your Home Screen
 
-Release Notes works in any browser, and on a phone you can add it to your Home Screen, where it opens on Today like an app of its own.
+Release Notes works in any browser, and on a phone you can add it to your Home Screen, where it opens on Today like any other app.
 
 - **iPhone and iPad:** open notes.yourversionnumber.com in Safari, tap Share, then Add to Home Screen.
 - **Android:** open it in Chrome, open the menu, then Add to Home screen.
@@ -24,7 +24,7 @@ On an iPhone the Home Screen app keeps its own sign-in, apart from Safari. Sign 
 
 ## Write on the web
 
-Signed in, **Today** has a box for a note, and buttons to add photos, voice memos and PDFs, or to record a voice memo right there. A note written on the web is the same as a reply: it files to its day, counts for your streak and shows up in the next morning's email.
+Signed in, **Today** has a box for a note, and buttons to add photos, voice memos and PDFs, or to record a voice memo right there. A note written on the web is the same as a reply: it's saved under that day, counts for your streak and shows up in the next morning's email.
 
 ## Bold, lists and quotes
 

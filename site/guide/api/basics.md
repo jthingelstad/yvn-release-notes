@@ -72,7 +72,7 @@ Each day, from midnight UTC, across all its tokens, an account may:
 - make 200 other changes: appends, edits, deletes, files added to a note, pinned tags, and naming and deleting check-ins
 - save Upcoming 50 times
 - name 100 spots with Here
-- report 1,000 check-ins, of which it will look up 100 check-ins a day. A check-in past that is still saved, with no neighbourhood.
+- report 1,000 check-ins, of which it will look up 100 check-ins a day. A check-in past that is still saved, with no neighborhood.
 
 Each token may read 2,000 times a day. An Upcoming dry run and a city search count as reads. Uploads count with the web's and emailed files: 200 files and 2 GB a day.
 

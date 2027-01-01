@@ -45,7 +45,7 @@ test.describe('without scripts', () => {
     await expect(page.locator('main[data-prerendered]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(QUESTION);
     await expect(page.getByRole('button', { name: 'Show me my number' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'The easiest journal you’ll ever keep.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'A journal you keep by email.' })).toBeVisible();
     await expect(page.locator('#home-foot')).toContainText('A hobby by Jamie Thingelstad');
     // What the opening view hides is not there to show.
     await expect(page.locator('#app [hidden]')).toHaveCount(0);

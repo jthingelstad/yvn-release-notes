@@ -25,7 +25,7 @@ export interface FeatureGroup {
 
 export const FEATURES: FeatureGroup[] = [
   {
-    head: 'Write it however it comes',
+    head: 'Ways to write',
     features: [
       {
         head: 'Reply, or write on the web.',
@@ -39,7 +39,7 @@ export const FEATURES: FeatureGroup[] = [
       },
       {
         head: 'Bold, lists and quotes.',
-        line: 'A note written on the web can make words bold or italic, and hold lists and quotes. Notes written before read just as they were typed.',
+        line: 'A note written on the web can make words bold or italic, and hold lists and quotes. Older notes stay the way you typed them.',
         guide: '/guide/start/',
         tour: false
       },
@@ -56,7 +56,7 @@ export const FEATURES: FeatureGroup[] = [
         tour: false
       },
       {
-        head: 'Your assistant, if you like.',
+        head: 'Claude or ChatGPT.',
         line: 'Connect Claude or ChatGPT to read your notes, and to add to them only if you allow it.',
         guide: '/guide/agents/'
       },
@@ -68,10 +68,10 @@ export const FEATURES: FeatureGroup[] = [
     ]
   },
   {
-    head: 'See it come back',
+    head: 'Looking back and ahead',
     features: [
       {
-        head: 'Yesterday, confirmed.',
+        head: 'Yesterday’s notes.',
         line: 'Each morning shows what you sent the day before, so you know it all arrived.',
         guide: '/guide/the-email/'
       },
@@ -81,29 +81,29 @@ export const FEATURES: FeatureGroup[] = [
         guide: '/guide/the-email/'
       },
       {
-        head: 'A birthday closes the release.',
-        line: 'The year just ended, summed up, with a page of its own.',
+        head: 'A look back on your birthday.',
+        line: 'Your birthday email sums up the year you just finished and links to a page with all of it.',
         guide: '/guide/the-email/'
       },
       {
         head: 'Streaks, counts and badges.',
-        line: 'Quiet ones. Miss a day and nothing scolds you.',
+        line: 'See how many days in a row you’ve written, and earn badges along the way. You won’t hear about it if you miss a day.',
         guide: '/guide/badges/'
       },
       {
         head: 'Weather and places.',
-        line: 'Your days keep their weather. A note can keep exactly where it was, on your own map.',
+        line: 'Each day is saved with its weather. You can also save where you wrote a note, and see your notes on a map.',
         guide: '/guide/places-and-map/'
       },
       {
         head: 'Upcoming.',
-        line: 'Birthdays, anniversaries and trips, remembered in the morning email and in your calendar.',
+        line: 'Add birthdays, anniversaries and trips, and the morning email reminds you. You can see them in your calendar too.',
         guide: '/guide/upcoming/'
       }
     ]
   },
   {
-    head: 'Find it, and keep it',
+    head: 'Finding and keeping your notes',
     features: [
       {
         head: 'Tags and search.',
@@ -117,24 +117,24 @@ export const FEATURES: FeatureGroup[] = [
         tour: false
       },
       {
-        head: 'Yours to take.',
-        line: 'Export everything as a zip, files and all, or delete it, any time.',
+        head: 'Take your notes with you.',
+        line: 'Download everything as a zip, with your photos and recordings, or delete it, any time.',
         guide: '/guide/export/'
       }
     ]
   },
   {
-    head: 'On your terms',
+    head: 'Pausing and leaving',
     features: [
       {
         head: 'Take a break.',
-        line: 'Pause the emails for 1 to 60 days and they start again on their own, or stop them with one click. Nothing is deleted either way.',
+        line: 'Pause the emails for 1 to 60 days and they start again on their own, or stop them altogether. Nothing is deleted either way.',
         guide: '/guide/pause-and-stop/',
         tour: false
       },
       {
-        head: 'Leave whenever you like.',
-        line: 'Deleting your account takes every note, file and setting with it, and offers you a copy first.',
+        head: 'Delete your account.',
+        line: 'This deletes every note, file and setting. You can download a copy first.',
         guide: '/guide/delete/',
         tour: false
       }

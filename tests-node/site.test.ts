@@ -390,7 +390,10 @@ test('every number on the pages and in llms.txt is the product’s own', async (
     for (const { name } of BADGES.filter((b) => !b.secret && /\d/.test(b.name))) left = left.replaceAll(name, '');
     // The changelogs' dates: each release's day, and the launch's.
     if (from === '/changelog/' || from === '/guide/changelog/')
-      left = left.replace(/\b(?:October|November|December) \d{1,2}(?:, 2026)?\b/g, '');
+      left = left.replace(
+        /\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}(?:, 20\d{2})?\b/g,
+        ''
+      );
     left = left
       .replace(/\/v1\b/g, '') // the API's address
       .replace(/\b\d+\.\d+\.\d+\b/g, '') // versions, which are examples

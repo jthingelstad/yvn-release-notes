@@ -6,14 +6,14 @@ description: Say where a note or a day was, with a city or the spot a device is 
 ## Find a place
 
 - `GET /v1/places`: the cities by a name, like `?q=Zürich`, for a note's place.
-- `POST /v1/places/here`: the city, neighbourhood and businesses nearby for the spot a device is at, for a note's place.
+- `POST /v1/places/here`: the city, neighborhood and businesses nearby for the spot a device is at, for a note's place.
 
 ## Where a note was
 
 A note's `place` says where it was. Send one of two things, as it came:
 
 - **A city** from `GET /v1/places?q=Zürich`, which answers the cities by that name, each with its `region`, `country`, time zone and spot. Pick the right one: two cities can share a name.
-- **The spot a device is at**, from `POST /v1/places/here`. Send `lat` and `lon` in degrees, and the device's `accuracy_m` in metres if it has one. The answer's `place` has the spot's city and its neighbourhood as `district`, and `nearby` lists up to 6 businesses within the accuracy. If the person picks one, send the place with `venue` set to its name; nothing is picked for them. The spot is kept to six decimal places, and nothing is kept until a note takes it. Here takes no `Idempotency-Key`: if its answer is lost, ask again, and that counts again.
+- **The spot a device is at**, from `POST /v1/places/here`. Send `lat` and `lon` in degrees, and the device's `accuracy_m` in meters if it has one. The answer's `place` has the spot's city and its neighborhood as `district`, and `nearby` lists up to 6 businesses within the accuracy. If the person picks one, send the place with `venue` set to its name; nothing is picked for them. The spot is kept to six decimal places, and nothing is kept until a note takes it. Here takes no `Idempotency-Key`: if its answer is lost, ask again, and that counts again.
 
 A place is kept as you send it. Release Notes checks its shape, its names, time zone and spot, but doesn't look it up again, so send the one the person picked.
 

@@ -5,7 +5,7 @@ description: Birthdays, anniversaries, trips and events you're looking forward t
 
 ## What it's for
 
-**Upcoming** keeps the dates ahead: people's birthdays, anniversaries, trips and one-time events. When one is close, the morning email says so. These are plans, not notes: they don't count toward your streak or show up in search. When the day comes, write what happened in your release notes.
+**Upcoming** keeps the dates ahead: people's birthdays, anniversaries, trips and one-time events. When one is close, the morning email says so. They're separate from your notes, so they don't count toward your streak or show up in search. When the day comes, write what happened in your release notes.
 
 ## Adding a date
 

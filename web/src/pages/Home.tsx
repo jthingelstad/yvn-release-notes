@@ -370,7 +370,7 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
           <dd>
             <strong>Decades.</strong>{' '}
             <span id="v-major-line">
-              {sample && (n === 0 ? 'None finished yet.' : `${COUNT[n] || n} of them, done.`)}
+              {sample && (n === 0 ? 'You’re still in your first.' : `${COUNT[n] || n} of them finished.`)}
             </span>
           </dd>
           <dt className="vnum" id="v-minor">
@@ -527,8 +527,9 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
         </button>
         <ErrorLine line={startProblem.line} />
         <p className="hint" hidden={!shows('number')}>
-          Release Notes is free with the Weekly Thing: use the address it comes to, or any address and subscribe it
-          next. We’ll email a link and a six-digit code, and your birthday comes along once you confirm.{' '}
+          Release Notes is free with the Weekly Thing. If you already get it, use the same address. If you don’t, use
+          any address and we’ll offer to subscribe you next. We’ll email you a link and a six-digit code. If you sign in
+          on this browser, your birthday will already be filled in.{' '}
           <button
             className="quiet inline"
             type="button"
@@ -556,9 +557,9 @@ export function Home({ prerender = false }: { prerender?: boolean }) {
       <p className="foot" id="home-foot" hidden={!shows('ask', 'number', 'signin')}>
         A hobby by <a href="https://www.thingelstad.com/">Jamie Thingelstad</a>, free with the{' '}
         <a href="https://weekly.thingelstad.com/">Weekly Thing</a>. Your notes are yours: export or delete them any
-        time. Jamie runs it and can read what’s stored; nothing is sold or shared. No ads. Sign-up checks your address
-        against the Weekly Thing’s list, and looks again now and then. Page counts by Tinylytics, without cookies. From{' '}
-        <a href="https://yourversionnumber.com/">Your Version Number</a>.
+        time. Jamie runs it and can read what’s stored. Nothing is sold or shared, and there are no ads. When you sign
+        up, we check your address against the Weekly Thing’s list, and we check again now and then. Tinylytics counts
+        page visits, without cookies. From <a href="https://yourversionnumber.com/">Your Version Number</a>.
       </p>
       <SiteLinks id="home-links" hidden={!shows('ask', 'number', 'signin')} />
     </>

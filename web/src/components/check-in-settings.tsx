@@ -128,7 +128,9 @@ export function CheckInSettings() {
           <button className="quiet danger" type="button" disabled={busy} onClick={removeAll}>
             Delete all check-ins
           </button>
-          <p className="hint">Every stop goes. The places you remember stay, for the next time you stop there.</p>
+          <p className="hint">
+            This deletes every check-in. Places you’ve remembered stay, so the next stop there gets its name.
+          </p>
         </section>
       )}
       <ErrorLine line={problem.line} />

@@ -89,7 +89,7 @@ export function Connect() {
           <h1>{info.data.client_name} wants to read your notes</h1>
           <SendsTo info={info.data} />
           <p className="hint">
-            Connected as {me.data?.email}. The client supplied its name; connect only if you started this request there.
+            Connected as {me.data?.email}. The app gave us that name, so connect only if you started this request there.
           </p>
           <h2 className="connect-shared">Shared</h2>
           <ul className="connect-list">
@@ -303,7 +303,7 @@ function SendsTo({ info }: { info: RequestInfo }) {
 function Cancelled({ href, to }: { href: string; to?: string }) {
   return (
     <section className="agent-content connect-request">
-      <p className="kicker">Cancelled</p>
+      <p className="kicker">Canceled</p>
       <h1>Nothing was shared</h1>
       <p>
         You can close this page, or go back to <a href={href}>{to ?? 'where you started'}</a>.

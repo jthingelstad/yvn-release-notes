@@ -155,8 +155,9 @@ export function Delete() {
       <section id="deleted" hidden={step !== 'deleted'}>
         <h1 className="top">Deleted.</h1>
         <p className="lede">
-          Your notes, settings and reply addresses are gone. The original emails sit in a backup for 30 days, then
-          they’re gone too. Thank you for keeping release notes.
+          Your notes, settings and reply addresses are deleted. Old copies of your emails and files are gone within 30
+          days. A monthly backup can still have your notes in it, and those are deleted within a year. Thank you for
+          keeping release notes.
         </p>
         <p className="hint spaced">
           <AppLink href="/">Start again</AppLink>

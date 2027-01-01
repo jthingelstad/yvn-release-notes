@@ -1,6 +1,6 @@
 ---
 title: Release Notes for Changelog
-description: Changelog, the iPhone app for getting notes into Release Notes and reading them there, how to get it, and everything it has learned to do, one version at a time.
+description: Changelog, the iPhone app for getting notes into Release Notes and reading them there, how to get it, and what's new in each version.
 ---
 
 Changelog is Release Notes on your iPhone. Write a line and Commit, and it's in today's notes: two taps. Add photos, a voice memo or where you are. Siri, a widget, the Action Button and the share sheet start a note too, and your notes, your Upcoming dates and everything that came in are a tab away.
@@ -15,7 +15,7 @@ Changelog is in testing on TestFlight, Apple's app for trying an app before it's
 
 ## How it works
 
-Changelog is the fast way in, with your notes along. Your account and its settings stay on the web. You sign it in with Release Notes, which asks you to name the [API token](/guide/tokens/) it keeps and choose what it may do, and it talks to Release Notes through [the API](/guide/api/), as any app you write yourself can. Its code is open, [on GitHub](https://github.com/jthingelstad/changelog-ios).
+Changelog is the quickest way to add a note, and you can read your notes in it too. Your account and its settings stay on the web. You sign it in with Release Notes, which asks you to name the [API token](/guide/tokens/) it keeps and choose what it may do, and it talks to Release Notes through [the API](/guide/api/), as any app you write yourself can. Its code is open, [on GitHub](https://github.com/jthingelstad/changelog-ios).
 
 ## Version by version
 
@@ -107,7 +107,7 @@ It numbers itself the way Release Notes numbers you. It started on October 29, 2
 - Nothing gets lost. A note you're writing keeps, even if iOS closes Changelog while you're away. Every note waits on the phone until it's sent, offline included, and sending one again never makes a second note. Waiting notes go when the connection comes back and finish after you lock the phone, and each says what it's waiting for: a connection, today's limit, Release Notes, or room on the phone.
 - When Release Notes turns a note down, **Fix** it: change the words, send it without its files, or copy the words. An edit that can't be saved says why.
 - **[Check-ins](/guide/check-ins/):** turn on **Notice where I stop** in Settings, and the places you stop go to Activity, to name, remember and write about. **Check in now** adds one with a tap. Off until you turn it on.
-- Photos from your library or the camera, a voice memo recorded in the app, and **Here**: the neighbourhood you're in, with a business nearby to pick. Turn on **Add where I am** in Settings and each new note takes where you are.
+- Photos from your library or the camera, a voice memo recorded in the app, and **Here**: the neighborhood you're in, with a business nearby to pick. Turn on **Add where I am** in Settings and each new note takes where you are.
 - **Share** a photo, a PDF, a voice memo, a link or some text from any app. Changelog is in the share sheet, with a line to go with it.
 - **Upcoming:** add, change and remove your dates, each in the line the email gives it.
 - Notifications, each off until you turn it on: your Upcoming reminders and a "What changed?" with the day's version, both when each morning's email is due, and news from elsewhere, like a note an agent added or a badge, never with a note's words.

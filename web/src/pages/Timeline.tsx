@@ -47,7 +47,7 @@ export function Timeline() {
     <>
       <Bar />
       <h1>Archive</h1>
-      <p className="lede">Every day, a little more of your story.</p>
+      <p className="lede">Every day you’ve written about, and the ones you can still fill in.</p>
       <div className="row page-actions">
         <AppLink className="quiet" href="/day/">
           <Icon name="calendar" />
